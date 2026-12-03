@@ -6,7 +6,7 @@ Complete documentation for `tabs/skills.json`.
 
 ```typescript
 interface SkillType {
-  name: string                      // ✅ Display name, must match object key
+  name: string                      // ✅ Display name; the record's key is its entity ID
   attribute: string                 // ✅ Key from attributeSettings.attributeNames
   type: string                      // ✅ Key from skillTypeDifficultyBonus in settings
   description: string               // ✅ Explanation of the skill

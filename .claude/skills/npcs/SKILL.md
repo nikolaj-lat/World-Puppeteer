@@ -13,10 +13,10 @@ Edit `tabs/npcs.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
-| `type` | Use existing npcType when it fits, otherwise `""` for unique NPCs |
-| `currentLocation` | Use a fitting existing location, or invent one. Matching ignores casing and whitespace. `""` keeps the NPC off-stage until a trigger places them |
-| `currentArea` | `""` means somewhere in this location: the NPC can appear in any area there. Set an area only when the NPC should be pinned to it; in a location with areas, treat a blank `currentArea` as an explicit choice |
+| `name` | Display name. The record's key is its entity ID, never the name |
+| `type` | ID of an existing npcType when one fits, otherwise `""` for unique NPCs |
+| `currentLocation` | ID of a fitting existing location (create the location first when none fits). `""` keeps the NPC off-stage until a trigger places them |
+| `currentArea` | ID of an area in `currentLocation`. `""` means somewhere in this location: the NPC can appear in any area there. Set an area only when the NPC should be pinned to it; in a location with areas, treat a blank `currentArea` as an explicit choice |
 | `gender` | Always set - aim for distribution: 40% male, 40% female, 20% non-binary |
 | `basicInfo` | Three-sentence structure (see format below) |
 | `personality` | Four traits using personality psychology (see format below) |
@@ -25,7 +25,7 @@ Edit `tabs/npcs.json`.
 | `tier` | Pick by role: `trivial` or `weak` for fodder, `average` for most named NPCs, `strong` or `elite` for champions and lieutenants, `boss` for arc villains, `mythic` only for legends. Tier scales HP and damage and gives `elite` and above a death countdown; the multipliers are in the reference |
 | `level` | Always set to 1 or higher - each level adds +2 to an NPC's base damage (see guidelines below). Omitting it or setting `0` means the NPC scales from the party's level when first seen |
 | `hpMax` | Always set - see HP guidelines below. Used exactly as written |
-| `known` | Always set to `true` |
+| `initialKnown` | Always set to `true` |
 | `voiceTag` | Voice tag for speech synthesis (see [voice-previews](references/voice-previews/voice-previews.md)) |
 
 ## Conditional Fields
@@ -33,7 +33,7 @@ Edit `tabs/npcs.json`.
 | Field | When to Include |
 |-------|-----------------|
 | `faction` | Only for major plot-relevant faction membership |
-| `relationship` | Set -100 to 100 to fix the starting attitude toward the player (0 is genuinely Neutral). Omit to let the AI infer it from the rest of the record on the NPC's first scene |
+| `initialRelationship` | Set -100 to 100 to fix the starting attitude toward the player (0 is genuinely Neutral). Omit to let the AI infer it from the rest of the record on the NPC's first scene |
 | `properName` | Set when an NPC starts under a placeholder `name` (e.g. `"Hooded Stranger"`) but has a true identity revealed later. `name` is the current display name; `properName` is the true name. The identity counts as revealed once the two match — a reveal flips `name` to `properName`. Omit when the NPC is known from the start |
 | `worldVoiceId` | Key from the world's `worldVoices` catalog. Overrides the generic `voiceTag` pick for this NPC. Include when the world defines a curated voice for the character |
 | `vulnerabilities`, `resistances`, `immunities` | Damage types from `combatSettings.damageTypes`. Include only when the NPC should take modified damage from specific types; they union with the npcType's lists |
@@ -41,6 +41,7 @@ Edit `tabs/npcs.json`.
 | `damageModifier` | Percent change to outgoing damage (100 doubles it, -100 removes it). Only for NPCs whose hits should land harder or softer than level and tier imply |
 | `damageReductionModifier` | Percent reduction to incoming damage (100 is true immunity). Only for unusually tough or untouchable NPCs |
 | `portraitFocusX`, `portraitFocusY`, `portraitZoom` | Optional crop/focus adjustments for an authored `portraitUrl`. Focus x/y run 0..100 (defaults x 50, y 0: top-centered), zoom 100..300 (100 = no zoom). Generated portraits ignore these |
+| `portraits` | Only when the NPC needs alternate looks that triggers switch between (e.g. a disguise or a change of outfit): a map of portrait name to image, `{ "[portrait name]": "[image URL or Voyage image path]" }`. An `npc-portrait` effect selects one by its key |
 
 ## Never Include
 
@@ -58,7 +59,7 @@ Omit these fields (auto-set or unused):
 
 ## Naming
 
-Avoid naming an NPC (key, `name`, or `properName`) `allSceneNPCs`, `anySceneNPC`, `allPartyNPCs`, or `anyPartyNPC`: these are reserved trigger selector tokens. Keys and display names match interchangeably (case-insensitively) and display names are not unique, so keep names unique when triggers or effects need precise targeting.
+Avoid naming an NPC (`name` or `properName`) `allSceneNPCs`, `anySceneNPC`, `allPartyNPCs`, or `anyPartyNPC`: these are reserved trigger selector tokens. Triggers and effects target an NPC by its entity ID, so a shared display name never misdirects them, but keep names unique so the narrator and creators can tell NPCs apart.
 
 ## basicInfo Format
 
@@ -139,7 +140,7 @@ interface NPC {
   tier?: 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'
   gender?: string
   faction?: string
-  relationship?: number
+  initialRelationship?: number
   basicInfo?: string
   hiddenInfo?: string
   personality?: string[]
@@ -147,9 +148,10 @@ interface NPC {
   level?: number
   hpMax?: number
   healthMultiplier?: number
-  known?: boolean
+  initialKnown?: boolean
   voiceTag?: string
   worldVoiceId?: string
+  portraits?: Record<string, string>
   portraitFocusX?: number
   portraitFocusY?: number
   portraitZoom?: number
@@ -172,6 +174,12 @@ When creating an NPC with a species `type`, the NPC should **inherit the 3 speci
 4. Add the `\nfighting style:` summary
 
 See [Species Consistency Rules](../species-rules.md) for the full requirements.
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

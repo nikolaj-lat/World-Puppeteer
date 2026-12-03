@@ -21,8 +21,43 @@
 
 const { execFileSync } = require('child_process');
 const path = require('path');
-const { apiRequest, canonicalJson, loadState, saveState, sha256, PROJECT_ROOT } = require('./shared');
+const { apiRequest, canonicalJson, orderedJson, loadState, saveState, sha256, PROJECT_ROOT } = require('./shared');
 const { backupMergedTabs, mergeTabs, projectToCreatorSurface, splitIntoTabs, tabsAreEmpty } = require('./tabs');
+const { IdLayerError, diffSnapshots, inflate, loadSnapshot, roundTripCheck, saveSnapshot } = require('./entity-store');
+
+/**
+ * Unwrap the V38 component store into the id-keyed shape tabs hold.
+ * Refuses (exit 1, tabs untouched) when the store does not round-trip losslessly.
+ */
+function inflateOrExit(initialGameState) {
+  try {
+    const diffs = roundTripCheck(initialGameState);
+    if (diffs.length) {
+      console.error('Refusing to pull: the entity store layer could not round-trip this world losslessly:');
+      for (const d of diffs.slice(0, 40)) console.error(`  ${d}`);
+      process.exit(1);
+    }
+    return inflate(initialGameState);
+  } catch (err) {
+    if (!(err instanceof IdLayerError)) throw err;
+    console.error('Refusing to pull: the entity store layer rejected this world:');
+    for (const p of err.problems.slice(0, 40)) console.error(`  ${p.path}: ${p.message}`);
+    process.exit(1);
+  }
+}
+
+function printStoreReport(report, idChanges) {
+  console.log(`Entity store: heroesVersion ${report.versions.heroesVersion}, compatibilityRevision ${report.versions.compatibilityRevision}.`);
+  if (report.foreignEntities.length) console.log(`  Kept on the server, outside tabs: ${report.foreignEntities.length} server-managed entit${report.foreignEntities.length === 1 ? 'y' : 'ies'}.`);
+  if (report.archivedEntities.length) console.log(`  Kept on the server, outside tabs: ${report.archivedEntities.length} archived record(s).`);
+  for (const [label, list] of [['Renamed in Studio', idChanges.renamed], ['Created in Studio', idChanges.created], ['Deleted in Studio', idChanges.removed]]) {
+    if (list.length) console.log(`  ${label}: ${list.join('; ')}`);
+  }
+  if (report.scriptFindings.length) {
+    console.log('  WARNING: trigger scripts name records that are stored under a different id:');
+    for (const f of report.scriptFindings.slice(0, 20)) console.log(`    ${f.path}: ${f.message}`);
+  }
+}
 
 // Accepts a bare shortId or a pasted world/studio link and returns the shortId.
 function resolveShortId(arg) {
@@ -62,18 +97,37 @@ async function main() {
     process.exit(1);
   }
 
+  // V38 keeps records in a component store; tabs hold it id-keyed, and
+  // The sync state file keeps a snapshot of this sync (versions, id -> name).
+  const { surface, snapshot, report } = inflateOrExit(world.initialGameState);
+  const previousSnapshot = loadSnapshot();
+  const idChanges = diffSnapshots(previousSnapshot?.shortId === shortId ? previousSnapshot : null, snapshot);
+  const writeSnapshot = () => {
+    saveSnapshot(snapshot, shortId);
+    printStoreReport(report, idChanges);
+  };
+
   // The stored draft is a complete GameState; tabs only ever hold the creator
   // surface. Runtime roots stay on the server (push preserves them), and
   // engine-derived quest progress triggers are dropped (regenerated on save).
-  const { projected: remoteState, droppedRoots, strippedTriggers } = projectToCreatorSurface(world.initialGameState);
+  const { projected: remoteState, droppedRoots, strippedTriggers } = projectToCreatorSurface(surface);
   const remoteHash = sha256(canonicalJson(remoteState));
   const localIsEmpty = tabsAreEmpty();
-  const localHash = localIsEmpty ? null : sha256(canonicalJson(projectToCreatorSurface(mergeTabs()).projected));
+  const localProjected = localIsEmpty ? null : projectToCreatorSurface(mergeTabs()).projected;
+  const localHash = localIsEmpty ? null : sha256(canonicalJson(localProjected));
+  // canonicalJson sorts keys, so an order-only change (e.g. story starts
+  // reordered in Studio) hashes identically. Compare stored order too.
+  const orderMatches = !localIsEmpty && orderedJson(localProjected) === orderedJson(remoteState);
 
-  if (localHash === remoteHash) {
-    saveState({ shortId, lastSyncedAt: new Date().toISOString(), lastSyncedHash: remoteHash });
+  if (localHash === remoteHash && orderMatches) {
+    saveState({ shortId, lastSyncedAt: new Date().toISOString(), lastSyncedHash: remoteHash, lastSyncedOrderHash: sha256(orderedJson(remoteState)) });
     console.log(`In sync with ${shortId} ("${world.title}"). Nothing changed.`);
+    writeSnapshot();
     return;
+  }
+
+  if (localHash === remoteHash && !orderMatches) {
+    console.log('Content matches Voyage but key order differs (e.g. story start order); rewriting tabs to match.');
   }
 
   if (!localIsEmpty) {
@@ -83,8 +137,9 @@ async function main() {
 
   splitIntoTabs(remoteState);
   execFileSync('node', [path.join(__dirname, '..', 'build.js')], { cwd: PROJECT_ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
-  saveState({ shortId, lastSyncedAt: new Date().toISOString(), lastSyncedHash: remoteHash });
+  saveState({ shortId, lastSyncedAt: new Date().toISOString(), lastSyncedHash: remoteHash, lastSyncedOrderHash: sha256(orderedJson(remoteState)) });
   console.log(`Pulled ${shortId} ("${world.title}") into tabs/ and rebuilt config.json.`);
+  writeSnapshot();
   if (droppedRoots.length > 0) {
     console.log(`Left on the server (runtime/system state, preserved by push): ${droppedRoots.join(', ')}`);
   }

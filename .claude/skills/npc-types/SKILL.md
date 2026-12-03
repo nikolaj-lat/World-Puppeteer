@@ -13,7 +13,7 @@ Edit `tabs/npc-types.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `description` | A paragraph describing this type and their typical physical features and personality|
 | `vulnerabilities` | Array of damage types (use `[]` if none) |
 | `resistances` | Array of damage types (use `[]` if none) |
@@ -47,7 +47,7 @@ Use damage types from `combatSettings.damageTypes` in settings.
 
 ```typescript
 interface NPCType {
-  name: string              // Must match object key
+  name: string              // Display name; the record's key is its entity ID
   description: string       // What this type is
   vulnerabilities: string[] // 1.5x damage from these types
   resistances: string[]     // 0.5x damage from these types
@@ -60,6 +60,12 @@ interface NPCType {
 When creating an NPC type that represents a **species** (playable race or sentient creature type), you must also create corresponding Trait and World Lore entries. The `description` contains lore paragraphs + skill blocks separated by `\n`. The lore paragraphs are shared identically with the Trait `description` and Trait `traitNarrativeEffects`; the skill block format differs per field.
 
 See [Species Consistency Rules](../species-rules.md) for the full requirements.
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

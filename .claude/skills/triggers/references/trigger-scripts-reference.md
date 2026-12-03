@@ -80,7 +80,7 @@ For every triggered trigger in the phase:
 | `player-resource` | `Record<characterName, number \| undefined>` (requires `resource` field) |
 | `known-entity` | `boolean` — whether the entity is known (requires `entity` field) |
 | `player-traits` | `Record<characterName, string[]>` |
-| `quests-completed` | `string[]` — names of completed quests |
+| `quests-completed` | `string[]` — IDs of completed quests |
 | `read-string` | `string` — falls back to `""` |
 | `read-number` | `number` — falls back to `0` |
 | `read-boolean` | `boolean` — falls back to `false` |
@@ -90,15 +90,15 @@ For every triggered trigger in the phase:
 
 Every condition type from triggers-reference.md works through `check()` with the same semantics as its declarative form, `action-success-level`, `skill-value`, and the `npc-*` family included. For NPC conditions, the raw-value shape depends on the `npc` field:
 
-- A **named** NPC returns a bare scalar, or `undefined` when no NPC matches.
-- A **selector** (`anySceneNPC` / `anyPartyNPC`) returns an object keyed by NPC record key, not display name, since display names are not unique. Use `Object.values(...)` unless you need to tell NPCs apart.
+- A **specific** NPC (by ID) returns a bare scalar, or `undefined` when no NPC matches.
+- A **selector** (`anySceneNPC` / `anyPartyNPC`) returns an object keyed by NPC entity ID, not display name, since display names are not unique. Use `Object.values(...)` unless you need to tell NPCs apart.
 - Conditions take `anySceneNPC` / `anyPartyNPC` in scripts too; the effect selectors `allSceneNPCs` / `allPartyNPCs` resolve to nothing in a condition slot.
 
 ```javascript
 // One NPC: bare scalar (or undefined if the NPC is missing)
-const bossHp = check({ type: 'npc-health', npc: 'Bandit King' })
+const bossHp = check({ type: 'npc-health', npc: '[npc ID]' })
 
-// Selector: object keyed by NPC record key
+// Selector: object keyed by NPC entity ID
 const sceneHp = check({ type: 'npc-health-percent', npc: 'anySceneNPC' })
 const lowest = Math.min(...Object.values(sceneHp || {}))
 ```
@@ -171,7 +171,6 @@ Validation catches include:
 - Whole-trigger JSON exceeding the size cap
 - A condition query or effect instruction exceeding its length cap
 - Any condition or effect value exceeding its length cap (stringified)
-- Trigger name not matching its object key
 - Non-serializable trigger shape
 
 ### Semantic embedding cleanup

@@ -28,10 +28,13 @@ const npcsData = loadJson('npcs.json');
 const npcs = npcsData.npcs || {};
 const worldBg = loadJson('world-background.json');
 
-// Load entity name lists
-const factions = Object.keys((loadJson('factions.json')).factions || {});
-const npcTypes = Object.keys((loadJson('npc-types.json')).npcTypes || {});
-const npcNames = Object.keys(npcs);
+// Load entity name lists (tabs are keyed by entity id; show display names)
+const factionRecords = (loadJson('factions.json')).factions || {};
+const npcTypeRecords = (loadJson('npc-types.json')).npcTypes || {};
+const nameOf = (records, id) => (records[id]?.name ? records[id].name : id);
+const factions = Object.entries(factionRecords).map(([id, f]) => f?.name || id);
+const npcTypes = Object.entries(npcTypeRecords).map(([id, t]) => t?.name || id);
+const npcNames = Object.entries(npcs).map(([id, n]) => n?.name || id);
 
 const lines = [];
 
@@ -64,8 +67,8 @@ for (const [key, npc] of Object.entries(npcs)) {
   lines.push(`## ${npc.name}`);
 
   const meta = [];
-  if (npc.type) meta.push(`type: ${npc.type}`);
-  if (npc.faction) meta.push(`faction: ${npc.faction}`);
+  if (npc.type) meta.push(`type: ${nameOf(npcTypeRecords, npc.type)}`);
+  if (npc.faction) meta.push(`faction: ${nameOf(factionRecords, npc.faction)}`);
   if (npc.gender) meta.push(`gender: ${npc.gender}`);
   if (meta.length > 0) lines.push(meta.join(' | '));
 

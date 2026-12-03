@@ -15,7 +15,7 @@ The factions authored here are the world's complete roster: the engine uses them
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `basicInfo` | Three-sentence structure (see format below) |
 | `factionType` | `"major"` if the faction should span into newly generated regions, `"minor"` if not |
 | `hiddenInfo` | Full paragraph of secrets (see guidelines below) |
@@ -24,7 +24,7 @@ The factions authored here are the world's complete roster: the engine uses them
 
 | Field | When to Include |
 |-------|-----------------|
-| `known` | `true` for factions the party knows from the start. `false`, or no `known` at all, hides the faction until the story names it |
+| `initialKnown` | `true` for factions the party knows from the start. `false`, or no `initialKnown` at all, hides the faction until the story names it |
 
 ## Never Include
 
@@ -55,9 +55,9 @@ Both narrative depth AND gameplay-useful information should be included.
 
 ## Discovery Mechanics
 
-`known` has no default. A faction with `known: true` is in the journal from the start; one with `known: false`, or with no `known` field, stays hidden until discovered. Set `known: true` on every faction the party should recognize from turn one, and leave secret organizations, hidden cults, and factions the player must discover through gameplay hidden.
+`initialKnown` has no default. A faction with `initialKnown: true` is in the journal from the start; one with `initialKnown: false`, or with no `initialKnown` field, stays hidden until discovered. Set `initialKnown: true` on every faction the party should recognize from turn one, and leave secret organizations, hidden cults, and factions the player must discover through gameplay hidden.
 
-A hidden faction becomes known when the latest story text contains its full `name` as a whole word (case and spacing insensitive), or when a `known-entity` trigger effect sets `known`. Give hidden factions distinctive names that can plausibly appear verbatim in narration.
+A hidden faction becomes known when the latest story text contains its full `name` as a whole word (case and spacing insensitive), or when a `known-entity` trigger effect marks it known. Give hidden factions distinctive names that can plausibly appear verbatim in narration.
 
 ## Schema
 
@@ -67,13 +67,20 @@ interface Faction {
   basicInfo: string
   factionType: 'minor' | 'major'
   hiddenInfo: string
-  known?: boolean
+  initialKnown?: boolean
 }
 ```
 
 ## Faction + World Lore Sync
 
-When creating a faction, you must also create a corresponding World Lore entry. The faction key and world lore key must match exactly. The faction `basicInfo` and world lore `text` must be **identical** (same text, two retrieval pathways: semantic search for lore, exact key match for faction).
+When creating a faction, you must also create a corresponding World Lore entry. The world lore entry's `name` must match the faction's `name` exactly (each has its own entity ID as its key). The faction `basicInfo` and world lore `text` must be **identical** (same text, two retrieval pathways: semantic search for lore, direct lookup for the faction).
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
+- Keep the faction and its matching world lore entry paired by name: when renaming one, rename the other to the same `name`.
 
 ## Reference
 

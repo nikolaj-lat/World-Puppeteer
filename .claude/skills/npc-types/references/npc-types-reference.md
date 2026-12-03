@@ -6,7 +6,7 @@ Complete documentation for `tabs/npc-types.json`.
 
 ```typescript
 interface NPCType {
-  name: string              // ✅ Type name, must match object key
+  name: string              // ✅ Type name; the record's key is its entity ID
   description: string       // ✅ What this creature/character type is
   vulnerabilities: string[] // ✅ Damage types that deal 1.5x damage (can be empty [])
   resistances: string[]     // ✅ Damage types that deal 0.5x damage (can be empty [])
@@ -20,7 +20,7 @@ interface NPCType {
 
 ## How Inheritance Works
 
-When an NPC references a type via `type: "typeName"`, the game looks up `npcTypes.typeName` and merges damage profiles.
+When an NPC references a type via `type: "[npc type ID]"`, the game looks up `npcTypes[[npc type ID]]` and merges damage profiles.
 
 ### Inheritance Rules
 
@@ -64,5 +64,5 @@ Stacking: Static resistances and buff resistances multiply. 0.5x (static) x 0.5x
 
 | Field | Location |
 |-------|----------|
-| `type` | `tabs/npcs.json` - NPCs reference types by key |
-| Type key | `tabs/triggers.json` - the `npc-type` condition's `value` gates on a type key |
+| `type` | `tabs/npcs.json` - NPCs reference types by entity ID |
+| Type ID | `tabs/triggers.json` - the `npc-type` condition's `value` gates on a type ID |

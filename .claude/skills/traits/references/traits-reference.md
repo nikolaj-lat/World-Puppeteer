@@ -6,17 +6,17 @@ Complete documentation for `tabs/traits.json`.
 
 ```typescript
 interface Trait {
-  name: string                    // ✅ Display name, must match object key
+  name: string                    // ✅ Display name; the record's key is its entity ID
   description: string             // ✅ Player-facing description shown during selection
   traitNarrativeEffects: string   // ✅ AI narrator's primary reference for trait effects
   attributes: Array<{attribute: string, modifier: number}>   // ✅ Additive attribute modifiers
   skills: Array<{skill: string, modifier: number}>           // ✅ Additive skill level modifiers
   resources: Array<{resource: string, modifier: number}>     // ✅ Additive resource max modifiers
   startingItems: InventoryDefinition[]                       // ✅ Items granted on permanent trait acquisition (not via triggers); item must be an existing item key
-  abilities: string[]             // ✅ Ability names unlocked (deduplicated if multiple sources)
+  abilities: string[]             // ✅ Ability IDs unlocked (deduplicated if multiple sources)
   requirements: TraitRequirement[] // ⚠️ Prerequisites for level-up trait picks (defaults to [] if omitted)
-  unlockedBy: string[]            // ✅ Prerequisites (OR logic): existing trait keys or story start ids
-  excludedBy: string[]            // ✅ Conflicts: existing trait keys or story start ids
+  unlockedBy: string[]            // ✅ Prerequisites (OR logic): existing trait IDs or story start IDs
+  excludedBy: string[]            // ✅ Conflicts: existing trait IDs or story start IDs
   vulnerabilities?: string[]      // ✅ Damage types that deal 1.5x damage to the player (can be empty [])
   resistances?: string[]          // ✅ Damage types that deal 0.5x damage to the player (can be empty [])
   immunities?: string[]           // ✅ Damage types that deal 0x damage to the player (can be empty [])
@@ -111,18 +111,20 @@ These fields give the **player character** typed-damage modifiers in combat, the
 
 ## TraitCategory Schema
 
+`traitCategories` is an object keyed by each category's entity ID. The order of its entries is the category order (stored by Voyage as `Order`).
+
 ```typescript
 interface TraitCategory {
   name: string                    // ✅ Display name shown to player
   maxSelections: number           // ✅ Maximum traits player can select across the whole category, subcategories included. 0 blocks all selection in the category
-  traits: string[]                // ✅ Array of trait keys (not display names); ungrouped root traits
+  traits: string[]                // ✅ Array of trait IDs (not display names); ungrouped root traits
   description?: string            // ✅ Player-facing text explaining the category
   subcategories?: TraitSubcategory[]  // ✅ Optional groups shown inside the category
 }
 
 interface TraitSubcategory {
   name: string                    // ✅ Display name for the group
-  traits: string[]                // ✅ Array of trait keys in this group
+  traits: string[]                // ✅ Array of trait IDs in this group
   description?: string            // ✅ Player-facing text explaining the group
 }
 ```
@@ -193,7 +195,7 @@ If an attribute drops to/below `lowAttributeThreshold`, the corresponding trait 
 
 Traits can also be earned during play through level-up picks, configured in `progressionSettings` in `tabs/settings.json`:
 
-- `progressionSettings.levelUpTraitPool` lists the trait names eligible as level-up rewards.
+- `progressionSettings.levelUpTraitPool` lists the IDs of the traits eligible as level-up rewards.
 - A cadence setting controls how often picks are granted (default: 1 pick every 10 levels).
 
 When a player has pending picks, the game lists every pool trait that:
@@ -241,6 +243,6 @@ A trigger-granted trait applies its attribute/skill/resource modifiers and abili
 | `vulnerabilities[]`, `resistances[]`, `immunities[]` | `combatSettings.damageTypes` in `tabs/settings.json` |
 | `unlockedBy[]` | Keys from `traits` in same file, or story start ids from `tabs/story-starts.json` |
 | `excludedBy[]` | Keys from `traits` in same file, or story start ids from `tabs/story-starts.json` |
-| `traitCategories[].traits[]` | Keys from `traits` in same file |
-| `traitCategories[].subcategories[].traits[]` | Keys from `traits` in same file |
+| `traitCategories[id].traits[]` | Trait IDs (keys of `traits`) in same file |
+| `traitCategories[id].subcategories[].traits[]` | Trait IDs (keys of `traits`) in same file |
 | `progressionSettings.levelUpTraitPool` (in `tabs/settings.json`) | Keys from `traits` in same file |

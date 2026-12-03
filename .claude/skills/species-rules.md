@@ -118,14 +118,14 @@ Every species trait must include all of these fields:
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `description` | Lore paragraphs + skill blocks (double newline separated) |
 | `traitNarrativeEffects` | Lore paragraphs only (no skills) |
 | `attributes` | Array of attribute modifiers |
 | `skills` | Array of exactly 3 Innate skill modifiers |
 | `resources` | Array of resource modifiers (can be empty `[]`) |
 | `startingItems` | Array of items granted (can be empty `[]`) |
-| `abilities` | Array of ability names granted (can be empty `[]`) |
+| `abilities` | Array of ability IDs granted (can be empty `[]`) |
 | `unlockedBy` | Leave empty `[]` - NOT YET IMPLEMENTED IN UI |
 | `excludedBy` | Leave empty `[]` - NOT YET IMPLEMENTED IN UI |
 
@@ -151,7 +151,7 @@ Every species trait must include all of these fields:
 
 ## Checklist for Creating an NPC of a Species
 
-- [ ] Set `type` to the species NPC Type key
+- [ ] Set `type` to the species NPC type's entity ID
 - [ ] Copy the 3 species skills from the trait as abilities
 - [ ] Add unique individual abilities
 - [ ] Add fighting style summary

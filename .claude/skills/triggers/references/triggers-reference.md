@@ -2,11 +2,22 @@
 
 Complete documentation for `tabs/triggers.json`.
 
+## File Structure
+
+`tabs/triggers.json` holds two roots, each a record of `Trigger` keyed by entity ID (the display `name` lives inside):
+
+| Root | Holds |
+|------|-------|
+| `triggerDefinitions` | ✅ World triggers |
+| `questTriggers` | ✅ Quest triggers (same schema) |
+
+The pre-heroesVersion-37 root name `triggers` is ❌ ignored by the engine; the validator rejects it and push refuses to send it. Triggers named `__generated_quest_progress__/...` are ❌ engine-derived from each quest's `completionCondition` and are stripped on pull.
+
 ## Schema
 
 ```typescript
 interface Trigger {
-  name: string                      // ✅ Display name, must match object key
+  name: string                      // ✅ Display name; the record's key is its entity ID
   conditions: TriggerCondition[]    // ✅ All must pass for trigger to fire
   effects: TriggerEffect[]          // ✅ Applied when all conditions pass
   recurring?: boolean               // ✅ If true, can fire every turn; if false/undefined, fires once
@@ -49,7 +60,7 @@ interface StringCondition {
 ```typescript
 interface QuestStatusCondition {
   type: 'quest-status'
-  questId: string                   // Quest key; resolves by key first, then by unique quest name
+  questId: string                   // Quest entity ID (its key in tabs/quests.json)
   operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
   value: string                     // Compared against: 'hidden' | 'planned' | 'available' | 'expired' | 'accepted' | 'completed' | 'abandoned' | 'rejected'
 }
@@ -72,14 +83,53 @@ interface NumberCondition {
   operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
   value: number
   resource?: string                 // Required for player-resource
-  skill?: string                    // Required for skill-value: a skill's id or display name from tabs/skills.json
-  npc?: string                      // Required for npc-health / npc-health-percent: NPC name or selector. See NPC Selectors
+  skill?: string                    // Required for skill-value: a skill ID from tabs/skills.json
+  npc?: string                      // Required for npc-health / npc-health-percent: NPC ID or selector. See NPC Selectors
 }
 ```
 
 - `skill-value` compares the character's skill **level**, not its XP. A character who lacks the skill matches no operator, `notEquals` included.
 - `npc-health` compares the NPC's absolute current HP. An unmet boss whose stats have not yet scaled is read at its resolved values, so the check does not fire early on placeholder numbers. There is no separate death condition: `npc-health equals 0` is the death check. Zero stays true on later turns, so use `recurring: false` for a one-time defeat; pairing with `phase: 'planning'` lands the payoff after this turn's combat damage but before narration.
 - `npc-health-percent` compares current/max HP as 0-100 (0 when max is 0). The value is not rounded, so fractional percents can fail `equals`; prefer range operators.
+
+### Day and Time Conditions
+
+```typescript
+interface DayCondition {
+  type: 'day'
+  operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
+  value: number
+}
+
+interface TimeOfDayCondition {
+  type: 'time-of-day'
+  operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
+  value: string                     // Names: 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'midnight'
+}
+
+interface StoryStartCondition {
+  type: 'story-start'
+  operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
+  value: string                     // Story start ID from tabs/story-starts.json: the story start the game began from
+}
+```
+
+- `day` compares the party's day counter (1 in a new game).
+- `time-of-day` compares the party's time of day, which is empty until something sets it. With `equals`/`notEquals` only the seven names above can match; the local validator warns on any other value.
+
+### Item Condition
+
+```typescript
+interface PlayerItemCondition {
+  type: 'player-item'
+  item: string                      // Item key from tabs/items.json
+  operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
+  value: number                     // Quantity held
+}
+```
+
+- `player-item` takes no `target`; the engine flags `target` on this condition as an unknown field.
+- An `item` that names no item type is a remote validation warning (`invalid-reference`).
 
 ### Action Success Level Condition
 
@@ -103,14 +153,14 @@ Compares the tier the player's action resolved to this turn against the tier `va
 ```typescript
 interface NpcRelationshipCondition {
   type: 'npc-relationship'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC). See NPC Selectors
+  npc: string                       // NPC ID from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC). See NPC Selectors
   operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
   value: number
 }
 
 interface NpcRelationshipStageCondition {
   type: 'npc-relationship-stage'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC). See NPC Selectors
+  npc: string                       // NPC ID from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC). See NPC Selectors
   operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
   value: string                     // Compared against the NPC's current relationship stage NAME
 }
@@ -123,14 +173,14 @@ interface NpcRelationshipStageCondition {
 ```typescript
 interface NpcBooleanCondition {
   type: 'npc-in-scene' | 'npc-in-party' | 'npc-in-combat'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC)
+  npc: string                       // NPC ID from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC)
   operator: 'equals' | 'notEquals'
   value: boolean
 }
 
 interface NpcStringCondition {
   type: 'npc-realm' | 'npc-region' | 'npc-location' | 'npc-area' | 'npc-type'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC)
+  npc: string                       // NPC ID from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC)
   operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
   value: string
 }
@@ -150,7 +200,7 @@ interface BooleanCondition {
   type: 'known-entity'
   operator: 'equals' | 'notEquals'
   value: boolean
-  entity: string                    // NPC, faction, realm, region, or location name
+  entity: string                    // ID of an NPC, faction, realm, region, location or item type
 }
 ```
 
@@ -179,16 +229,17 @@ interface ReadCondition {
 
 ## NPC Selectors
 
-The `npc` field of every NPC condition and effect accepts an authored NPC name or a reserved selector:
+The `npc` field of every NPC condition and effect accepts an authored NPC's ID or a reserved selector:
 
 - **Conditions** take `anySceneNPC` or `anyPartyNPC`: the condition passes when **any** NPC in that set matches.
 - **Effects** take `allSceneNPCs` or `allPartyNPCs`: the effect fans out to **every** NPC in the set.
-- `npc-portrait` takes a name only.
+- **Effects** also take `satisfyingNPCs`: the effect acts on the NPCs this trigger's own `anySceneNPC` / `anyPartyNPC` condition matched. A trigger using it without such a condition is rejected.
+- `npc-portrait` takes an NPC ID only, never a selector.
 
 Selector behavior:
 
 - A selector in the wrong slot (an effect selector in a condition, or the reverse) resolves to nothing.
-- An authored NPC that answers to one of those four names always wins the name lookup, which makes that selector unusable in that world: avoid giving NPCs those four names.
+- An authored NPC whose `name` or `properName` is one of those four tokens takes the token over, which makes that selector unusable in that world: avoid giving NPCs those four names.
 - Effect fan-out skips downed and dead NPCs. `npc-health` effects are the exception: they include downed NPCs (so a group heal can revive them) and skip only the fully dead.
 - Condition selectors apply no death filter, so `anySceneNPC` with `npc-health equals 0` can notice a death.
 
@@ -243,7 +294,7 @@ interface QuestPlanEffect {
 - `quest-accept` accepts a predefined (authored) quest from `hidden`, `planned`, or `available`: the quest is fully initialized and becomes the party's active quest. The value references an authored quest; re-accepting a concluded quest starts a fresh run.
 - `quest-plan` moves a hidden quest to `planned`: invisible to players and reserved against AI quest generation, including its arc. A quest in any other status keeps its status.
 
-Every quest reference in these effects (`questId` or `value`) resolves by runtime id first, then quest file id, then unique display name.
+Every quest reference in these effects (`questId` or `value`) holds the quest's entity ID (its key in `tabs/quests.json`).
 
 ### Quest Objective Effects
 
@@ -310,7 +361,7 @@ Starts (or resumes) a narrative event — the only way an event can begin. Silen
 interface LocationEffect {
   type: 'party-realm' | 'party-region' | 'party-location' | 'party-area'
   operator: 'set'
-  value: string                     // Name of realm/region/location/area
+  value: string                     // ID of the realm/region/location/area
 }
 ```
 
@@ -320,12 +371,82 @@ Setting `party-location` automatically cascades:
 - Sets `currentRealm` to region's realm (unless explicitly set)
 - Sets `currentLocationArea` to first area (unless explicitly set)
 
+### Location State Effects
+
+```typescript
+interface LocationHiddenEffect {
+  type: 'location-hidden'
+  location: string                  // Location key from tabs/locations.json
+  operator: 'set' | 'toggle'
+  value?: boolean                   // Optional for 'set'
+}
+
+interface LocationMoveEffect {
+  type: 'location-move'
+  location: string                  // Location key from tabs/locations.json
+  operator: 'set' | 'add'           // 'set' places at the given values; 'add' offsets x/y
+  x?: number
+  y?: number
+  region?: string                   // Region key from tabs/regions.json
+}                                   // At least one of x, y, region is required
+
+interface LocationImageEffect {
+  type: 'location-image'
+  location: string                  // Location key from tabs/locations.json
+  area?: string                     // Area key within that location; omitted targets the location itself
+  operator: 'set'
+  value: string                     // Image URL on official Latitude image hosting
+}
+```
+
+- `location-hidden` drives the location's `hidden` flag (see the locations reference).
+
+### Time Effects
+
+```typescript
+interface DayEffect {
+  type: 'day'
+  operator: 'add' | 'subtract' | 'set'
+  value: number
+}
+
+interface TimeOfDayEffect {
+  type: 'time-of-day'
+  operator: 'set'
+  value: 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'midnight'
+}
+```
+
+### Item Effects
+
+```typescript
+interface ItemEffect {
+  type: 'item-add' | 'item-remove'
+  item: string                      // Item key from tabs/items.json
+  quantity?: number                 // Whole number >= 1
+  target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
+}
+```
+
+- An `item` that names no item type is a remote validation warning (`invalid-reference`).
+
+### Ability Effects
+
+```typescript
+interface PlayerAbilitiesEffect {
+  type: 'player-abilities'
+  operator: 'add' | 'remove'
+  value: string                     // Ability key from tabs/abilities.json
+  target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
+}
+```
+
 ### Resource Effects
 
 ```typescript
 interface ResourceEffect {
   type: 'player-resource'
-  resource: string                  // Resource name from settings
+  resource: string                  // Resource ID (its key in resourceSettings)
   operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide'
   value: number
   target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
@@ -339,7 +460,7 @@ Resource effects interact with the death model: positive healing on a living nea
 ```typescript
 interface KnownEntityEffect {
   type: 'known-entity'
-  entity: string                    // NPC, faction, realm, region, or location name
+  entity: string                    // ID of an NPC, faction, realm, region, location or item type
   operator: 'set' | 'toggle'
   value?: boolean                   // Required for 'set', ignored for 'toggle'
 }
@@ -351,7 +472,7 @@ interface KnownEntityEffect {
 interface TraitEffect {
   type: 'player-traits'
   operator: 'set' | 'add' | 'remove'
-  value: string | string[]          // Trait name(s)
+  value: string | string[]          // Trait ID(s)
   target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
 }
 ```
@@ -365,7 +486,7 @@ interface PlayerValueEffect {
   type: 'player-level' | 'player-experience' | 'player-skill' | 'player-attribute'
   operator: 'add' | 'subtract' | 'set'
   value: number                     // Whole number >= 0
-  skill?: string                    // Required for player-skill: a skill's id or display name from tabs/skills.json
+  skill?: string                    // Required for player-skill: a skill ID from tabs/skills.json
   attribute?: string                // Required for player-attribute: an attribute name from attributeSettings in tabs/settings.json
   target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
 }
@@ -383,7 +504,7 @@ Omitted `target` means all players, or the satisfying players on a `scope: 'play
 ```typescript
 interface NpcRelationshipEffect {
   type: 'npc-relationship'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs). See NPC Selectors
+  npc: string                       // NPC ID from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs). See NPC Selectors
   operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide'
   value: number
 }
@@ -396,7 +517,7 @@ Adjusts the NPC's relationship score. The result is clamped to -100..100 and rou
 ```typescript
 interface NpcHealthEffect {
   type: 'npc-health'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
+  npc: string                       // NPC ID from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
   operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide'
   value: number
 }
@@ -409,7 +530,7 @@ The result clamps between 0 and the NPC's max HP. Healing clears downed/dying st
 ```typescript
 interface NpcInPartyEffect {
   type: 'npc-in-party'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
+  npc: string                       // NPC ID from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
   operator: 'set' | 'toggle'
   value?: boolean                   // Optional for 'set'; set without a value means true
 }
@@ -422,20 +543,20 @@ Adds or removes the NPC from the party. Recruiting requires the NPC to be up: a 
 ```typescript
 interface NpcPortraitEffect {
   type: 'npc-portrait'
-  npc: string                       // Named NPC from tabs/npcs.json only
+  npc: string                       // NPC ID from tabs/npcs.json only (no selectors)
   operator: 'set'
-  value: string                     // https image URL hosted on official Latitude image infrastructure
+  value: string                     // A key of that NPC's `portraits` map, or an https image URL hosted on official Latitude image infrastructure
 }
 ```
 
-Sets the NPC's portrait image. The URL must be https and hosted on official Latitude image infrastructure; any other URL is ignored at apply time. Setting a portrait also clears the NPC's derived dialogue cutout so the new face renders everywhere.
+Sets the NPC's portrait image. A `value` naming one of the NPC's `portraits` keys switches the NPC to that named portrait. Otherwise the value is an image URL, which must be https and hosted on official Latitude image infrastructure; any other URL is ignored at apply time. Setting a portrait also clears the NPC's derived dialogue cutout so the new face renders everywhere.
 
 ### NPC Placement Effect
 
 ```typescript
 interface NpcPlacementEffect {
   type: 'npc-placement'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
+  npc: string                       // NPC ID from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
   operation: 'moveHere' | 'moveAway' | 'moveTo'
   location?: string                 // Required for moveTo
   area?: string                     // Required for moveTo
@@ -446,7 +567,7 @@ No `operator` or `value`. Two valid shapes: `{ operation: 'moveHere' | 'moveAway
 
 - `moveHere` brings the NPC into the party's current scene and marks it known.
 - `moveAway` records where the NPC was last seen and takes it off-stage; the record survives, so the NPC can return later. While off-stage its stored location and area read as empty strings (see NPC State Conditions).
-- `moveTo` places the NPC at the named location and area. A location authored without areas uses the location name as its area label; `'Wilderness'` is a valid destination.
+- `moveTo` places the NPC at the location and area given by ID. A location authored without areas accepts any area value; `'Wilderness'` is a valid destination.
 - A downed NPC stays where it is. If the party travels the same turn, the scene rebuilds afterwards and a `moveHere` may not survive the rebuild.
 
 ### Music Effects
@@ -562,12 +683,14 @@ Trigger names beginning `__generated_quest_progress__/` are reserved for engine-
 | `conditions[].npc` (npc-relationship, npc-relationship-stage, npc-health, npc-health-percent, npc-in-scene, npc-in-party, npc-in-combat, npc-realm, npc-region, npc-location, npc-area, npc-type) | `tabs/npcs.json`, or a selector (`anySceneNPC` / `anyPartyNPC`) |
 | `conditions[].value` (npc-type) | `tabs/npc-types.json` |
 | `conditions[].value` (action-success-level) | A tier `name` in `successLevelSettings` (`tabs/settings.json`), or a stock ladder name when the world defines none |
-| `conditions[].skill` (skill-value) | `tabs/skills.json` (id or display name) |
+| `conditions[].skill` (skill-value) | Skill ID in `tabs/skills.json` |
 | `conditions[].resource` | `resourceSettings.resources` in `tabs/settings.json` |
 | `conditions[].value` (player-traits) | `tabs/traits.json` |
 | `conditions[].value` (quests-completed) | `tabs/quests.json` |
 | `conditions[].questId` (quest-status) | `tabs/quests.json` |
 | `conditions[].eventId` (narrative-event-status) | `tabs/narrative-events.json` |
+| `conditions[].item` (player-item) | `tabs/items.json` |
+| `conditions[].value` (story-start) | `tabs/story-starts.json` keys |
 | `effects[].questId` | `tabs/quests.json` |
 | `effects[].objectiveId` (quest-objective-*) | Authored objectives on the quest in `tabs/quests.json` |
 | `effects[].eventId` (narrative-event-start) | `tabs/narrative-events.json` |
@@ -576,9 +699,14 @@ Trigger names beginning `__generated_quest_progress__/` are reserved for engine-
 | `effects[].value` (party-*) | `tabs/realms.json`, `tabs/regions.json`, `tabs/locations.json` |
 | `effects[].npc` (npc-relationship, npc-health, npc-in-party, npc-placement) | `tabs/npcs.json`, or a selector (`allSceneNPCs` / `allPartyNPCs`) |
 | `effects[].npc` (npc-portrait) | `tabs/npcs.json` (named NPC only) |
-| `effects[].skill` (player-skill) | `tabs/skills.json` (id or display name) |
+| `effects[].skill` (player-skill) | Skill ID in `tabs/skills.json` |
 | `effects[].attribute` (player-attribute) | `attributeSettings` attribute names in `tabs/settings.json` |
 | `effects[].location` / `effects[].area` (npc-placement moveTo) | `tabs/locations.json` and its areas (`'Wilderness'` is also valid) |
 | `effects[].trackId` (music-track-set) | `gameplayMusicSettings.tracks` in `tabs/settings.json` (validated) |
 | `effects[].resource` | `resourceSettings.resources` in `tabs/settings.json` |
 | `effects[].value` (player-traits) | `tabs/traits.json` |
+| `effects[].item` (item-add, item-remove) | `tabs/items.json` |
+| `effects[].value` (player-abilities) | `tabs/abilities.json` |
+| `effects[].location` (location-hidden, location-move, location-image) | `tabs/locations.json` |
+| `effects[].area` (location-image) | Areas of that location in `tabs/locations.json` |
+| `effects[].region` (location-move) | `tabs/regions.json` |

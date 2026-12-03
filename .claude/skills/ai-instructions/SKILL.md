@@ -71,6 +71,7 @@ Edit `tabs/ai-instructions.json`.
       "summary_established_beats": "...",
       "action_format": "...",
       "story_driver": "...",
+      "combat_tactics": "...",
       "custom": "..."
     },
     "generateNewNPC": { "custom": "..." },
@@ -114,7 +115,7 @@ Edit `tabs/ai-instructions.json`.
 | `generateDialogue` | `Style, Tone, and Length`, `custom` |
 | `generateConversationStarters` | `Conversation Starter Guidance`, `custom` |
 | `generateNpcChatSummary` | `Summary Guidance`, `custom` |
-| `generateNPCIntents` | `core_principles`, `when_to_generate`, `what_is_not_action`, `description_economy`, `summary_established_beats`, `action_format`, `story_driver`, `custom` |
+| `generateNPCIntents` | `core_principles`, `when_to_generate`, `what_is_not_action`, `description_economy`, `summary_established_beats`, `action_format`, `story_driver`, `combat_tactics`, `custom` |
 | `generateNewNPC` | `custom` |
 | `generateNPCDetails` | `character_creator_instructions`, `personality_archetype_information`, `style`, `cliche_avoidance`, `hidden_info`, `personality`, `faction_affiliation`, `abilities`, `basic_info`, `custom` |
 | `generateNPCUpdates` | `relationship_initialization`, `relationship_change_updates`, `party_management`, `custom` |
@@ -172,7 +173,7 @@ Single string defining the overall narrator voice. Applies to all narrative outp
 
 ## gameModes
 
-Optional player-selectable modes. Each is keyed by an id and has `name`, `description`, and `instructions` (required) plus optional `difficulty`, `askTheNarratorPrompt`, and `npcIntentInstructions`. The mode the player picks at character creation layers its `instructions` on top of `narratorStyle` for the whole game. `difficulty` (one of `very easy`/`easy`/`medium`/`hard`/`very hard`) presets the mechanical game difficulty for that mode. `npcIntentInstructions` layers mode-specific guidance onto NPC intent generation the same way `instructions` does for narration (e.g. a hardcore mode where NPCs press every advantage). Add modes only when a world genuinely wants distinct ways to play (e.g. action-focused vs. pure roleplay vs. hardcore); otherwise omit `gameModes` and the narrator uses default behavior. See the reference for the full schema and an example.
+Optional player-selectable modes. Each is keyed by its entity ID (a fresh one from `node .claude/scripts/new-id.js` for a new mode) and has `name`, `description`, and `instructions` (required) plus optional `difficulty`, `askTheNarratorPrompt`, and `npcIntentInstructions`. The mode the player picks at character creation layers its `instructions` on top of `narratorStyle` for the whole game. `difficulty` (one of `very easy`/`easy`/`medium`/`hard`/`very hard`) presets the mechanical game difficulty for that mode. `npcIntentInstructions` layers mode-specific guidance onto NPC intent generation the same way `instructions` does for narration (e.g. a hardcore mode where NPCs press every advantage). Add modes only when a world genuinely wants distinct ways to play (e.g. action-focused vs. pure roleplay vs. hardcore); otherwise omit `gameModes` and the narrator uses default behavior. See the reference for the full schema and an example.
 
 ## imagePromptConfiguration
 
@@ -572,7 +573,7 @@ The quest system serves the story that already happened. Do not improve, complic
 
 ## resourceSettings
 
-Character resources like health. Keys must be lowercase.
+Character resources like health. Keys are entity IDs: older resources keep their legacy lowercase IDs, and a new resource takes a fresh ID from `node .claude/scripts/new-id.js`.
 
 ```typescript
 resourceSettings: {

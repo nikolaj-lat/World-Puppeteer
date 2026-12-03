@@ -62,6 +62,10 @@ const VALID_TRIGGER_CONDITION_TYPES = [
   'npc-area',
   'npc-in-combat',
   'npc-type',
+  'time-of-day',
+  'day',
+  'player-item',
+  'story-start',
 ];
 
 const VALID_TRIGGER_EFFECT_TYPES = [
@@ -103,7 +107,21 @@ const VALID_TRIGGER_EFFECT_TYPES = [
   'npc-placement',
   'quest-accept',
   'quest-plan',
+  'time-of-day',
+  'day',
+  'location-hidden',
+  'location-move',
+  'location-image',
+  'player-abilities',
+  'item-add',
+  'item-remove',
 ];
+
+// time-of-day effect values (the condition compares the same names with equals/notEquals)
+const VALID_TIMES_OF_DAY = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'night', 'midnight'];
+const VALID_DAY_EFFECT_OPERATORS = ['add', 'subtract', 'set'];
+const VALID_LOCATION_MOVE_OPERATORS = ['set', 'add'];
+const VALID_PLAYER_ABILITIES_OPERATORS = ['add', 'remove'];
 
 // Known status values for quest-status / narrative-event-status conditions.
 // Unrecognized values only warn (engine compares raw strings).
@@ -151,10 +169,11 @@ function getSuccessTierLabels(config) {
 }
 
 // Reserved NPC selector tokens for the npc field of NPC conditions/effects.
-// Conditions take the any* pair, effects take the all* pair; npc-portrait takes a name only.
+// Conditions take the any* pair, effects take the all* pair; npc-portrait takes an NPC id only.
 // A real NPC answering to one of these names wins the token, disabling that selector.
 const TRIGGER_NPC_CONDITION_SELECTORS = ['anySceneNPC', 'anyPartyNPC'];
-const TRIGGER_NPC_EFFECT_SELECTORS = ['allSceneNPCs', 'allPartyNPCs'];
+// satisfyingNPCs acts on the NPCs the trigger's own anySceneNPC / anyPartyNPC condition matched
+const TRIGGER_NPC_EFFECT_SELECTORS = ['allSceneNPCs', 'allPartyNPCs', 'satisfyingNPCs'];
 const TRIGGER_NPC_SELECTORS = [...TRIGGER_NPC_EFFECT_SELECTORS, ...TRIGGER_NPC_CONDITION_SELECTORS];
 
 // NPC-referencing condition/effect types (the npc companion field)
@@ -175,7 +194,7 @@ const DEFAULT_RELATIONSHIP_STAGE_NAMES = [
   'Warm', 'Friendly', 'Confidant', 'Ally', 'Devoted',
 ];
 
-// npc-portrait values must be https URLs on official Latitude image infrastructure
+// Image URLs in npc-portrait / location-image effects must be https URLs on official Latitude image infrastructure
 function isOfficialImageHostingUrl(value) {
   let url;
   try {
@@ -242,7 +261,7 @@ const REQUIRED_TOP_LEVEL = [
   'aiInstructions',
   'storySettings',
   'worldLore',
-  'triggers',
+  'triggerDefinitions',
   'questTriggers',
   'storyStarts',
   'abilities',
@@ -318,8 +337,7 @@ const REQUIRED_SKILL_SETTINGS = [
 ];
 
 const REQUIRED_COMBAT_SETTINGS = [
-  'minCombatXP',
-  'baseCombatXP',
+  'tierXPRewards',
   'abilityCooldown',
   'abilityBonus',
   'npcDailyHealingAmount',
@@ -362,7 +380,21 @@ const REQUIRED_ITEM_SETTINGS = [
   'itemCategories',
   'itemSlots',
   'startingItems',
+  'tiers',
 ];
+
+// Item rarity tiers: itemSettings.tiers is keyed by stable ids (new worlds start with
+// mundane, artisan, special, legendary, but any id matching the pattern is valid)
+const ITEM_TIER_ID_PATTERN = /^[a-z][a-z0-9_-]{0,47}$/;
+const ITEM_TIER_COUNT = { min: 1, max: 10 };
+const ITEM_TIER_TEXT_LIMIT = 2_000; // description + rarityGuidance combined
+const ITEM_TIER_ALLOWED_BONUSES_MAX = 100;
+// Combat XP reward bands (combatSettings.tierXPRewards keys); these match NPC tiers
+const COMBAT_XP_TIER_IDS = ['trivial', 'weak', 'average', 'strong', 'elite', 'boss', 'mythic'];
+
+// Root and field names retired by the engine upgrade to heroesVersion 37
+const RENAMED_TOP_LEVEL = { triggers: 'triggerDefinitions' };
+const RETIRED_COMBAT_SETTINGS = ['minCombatXP', 'baseCombatXP'];
 
 const REQUIRED_TIP_SETTINGS = [
   'tips',
@@ -388,6 +420,18 @@ const REQUIRED_RESOURCE_FIELDS = [
 // LIMITS (for validation)
 // ============================================================================
 
+// The value a section limit measures: itemSettings is measured without its
+// tiers, which have their own limit under 'itemSettings.tiers'.
+function sectionValue(config, section) {
+  if (section === 'itemSettings') {
+    if (!config.itemSettings) return undefined;
+    const { tiers, ...rest } = config.itemSettings;
+    return rest;
+  }
+  if (section === 'itemSettings.tiers') return config.itemSettings?.tiers;
+  return config[section];
+}
+
 const LIMITS = {
   total: 12_500_000,
   sections: {
@@ -402,7 +446,9 @@ const LIMITS = {
     traitCategories: 100_000,
     traits: 1_750_000,
     gameModes: 100_000,
+    // itemSettings excluding tiers; the tiers have their own limit
     itemSettings: 5_000,
+    'itemSettings.tiers': 200_000,
     nameFilterSettings: 150_000,
   },
   counts: {
@@ -513,6 +559,74 @@ function createError(path, message, severity = 'error', category = 'wp-only') {
   return { path, message, severity, category };
 }
 
+// Entity sections: every tab section keyed by Voyage entity id.
+const ENTITY_SECTIONS = [
+  'realms', 'regions', 'locations', 'factions', 'npcs', 'worldLore', 'itemTypes', 'npcTypes',
+  'resourceSettings', 'skills', 'abilities', 'storyStarts', 'gameModes', 'traits', 'traitCategories',
+  'premadeCharacters', 'quests', 'arcs', 'questTriggers', 'triggerDefinitions', 'narrativeEvents', 'worldVoices',
+];
+// Sections whose records carry a display `name` (narrative events use title,
+// world voices use label, arcs carry their own fields).
+const NAMED_SECTIONS = new Set(ENTITY_SECTIONS.filter((s) => !['narrativeEvents', 'worldVoices', 'arcs'].includes(s)));
+// The form Voyage gives new entities.
+const NEW_ENTITY_ID = /^[A-Za-z0-9_-]{8}$/;
+
+/** Premade characters as [id, record] pairs (the section is an object keyed by entity id). */
+function premadeEntries(config) {
+  const root = config.premadeCharacters;
+  return root && typeof root === 'object' && !Array.isArray(root) ? Object.entries(root) : [];
+}
+
+/** `Name (ID)` for a record, or just the id when it has no distinct name. */
+function refLabel(rec, id) {
+  const name = typeof rec?.name === 'string' && rec.name ? rec.name : (typeof rec?.title === 'string' ? rec.title : rec?.label);
+  return name && name !== id ? `${name} (${id})` : id;
+}
+
+/** Ids Voyage already holds, from the last-sync snapshot; null when there is none. */
+let knownIdsCache;
+function loadKnownEntityIds() {
+  if (knownIdsCache !== undefined) return knownIdsCache;
+  knownIdsCache = null;
+  try {
+    const snap = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '.creator-api.json'), 'utf8')).snapshot;
+    if (snap && snap.schema === 2) {
+      knownIdsCache = new Set();
+      for (const m of Object.values(snap.sections ?? {})) for (const id of Object.keys(m)) knownIdsCache.add(id);
+      for (const m of Object.values(snap.areas ?? {})) for (const id of Object.keys(m)) knownIdsCache.add(id);
+      for (const m of Object.values(snap.objectives ?? {})) for (const id of Object.keys(m)) knownIdsCache.add(id);
+    }
+  } catch { /* no snapshot: key checks are skipped */ }
+  return knownIdsCache;
+}
+
+// References hold entity ids. When a "non-existent" reference value is in fact
+// a record's name, say which id was meant.
+function addIdHints(config, issues) {
+  const byName = new Map();
+  const note = (name, label) => {
+    if (typeof name !== 'string' || !name) return;
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(label);
+  };
+  for (const section of ENTITY_SECTIONS) {
+    const root = config[section];
+    if (!root || typeof root !== 'object' || Array.isArray(root)) continue;
+    for (const [id, rec] of Object.entries(root)) {
+      if (rec?.name && rec.name !== id) note(rec.name, `${section} ${rec.name} (${id})`);
+      if (section === 'locations' && rec?.areas && typeof rec.areas === 'object') {
+        for (const [aid, area] of Object.entries(rec.areas)) if (area?.name && area.name !== aid) note(area.name, `area ${area.name} (${aid}) in ${refLabel(rec, id)}`);
+      }
+    }
+  }
+  for (const issue of issues) {
+    if (!/non-existent|Invalid path|not found/i.test(issue.message)) continue;
+    const m = issue.message.match(/(?::\s*|")([^":]+?)"?\s*(?:\(|$|-)/);
+    const value = m ? m[1].trim() : null;
+    if (value && byName.has(value)) issue.message += `. "${value}" is a name; references hold ids: ${byName.get(value).join(' or ')}`;
+  }
+}
+
 function getJsonLength(obj) {
   // Compact JSON: the platform measures every size limit against compact serialization
   return JSON.stringify(obj).length;
@@ -585,6 +699,8 @@ function validateRequiredFields(config, errors) {
   for (const field of Object.keys(config)) {
     if (engineStampedTopLevel.has(field)) {
       errors.push(createError(field, `${field} is stamped by the engine and stripped from authored worlds: remove it`));
+    } else if (RENAMED_TOP_LEVEL[field]) {
+      errors.push(createError(field, `${field} was renamed to ${RENAMED_TOP_LEVEL[field]} by the engine; the engine ignores ${field}. Move its entries into ${RENAMED_TOP_LEVEL[field]}`));
     } else if (!knownTopLevel.has(field)) {
       errors.push(createError(field, `Unknown field: ${field} — remove it`));
     }
@@ -784,11 +900,29 @@ function validateReferenceIntegrity(config, errors) {
         errors.push(createError(`npcs.${npcId}.worldVoiceId`, `References non-existent world voice: ${npc.worldVoiceId}${worldVoiceKeys.size === 0 ? ' (worldVoices is missing)' : ''}`));
       }
 
-      // relationship must stay within -100 to 100 when authored
-      if (npc.relationship !== undefined
-          && (typeof npc.relationship !== 'number' || !Number.isFinite(npc.relationship)
-              || npc.relationship < -100 || npc.relationship > 100)) {
-        errors.push(createError(`npcs.${npcId}.relationship`, `relationship must stay within -100 to 100, got ${JSON.stringify(npc.relationship)}`));
+      // V37 renamed relationship to initialRelationship
+      if (npc.relationship !== undefined) {
+        errors.push(createError(`npcs.${npcId}.relationship`, 'relationship was renamed to initialRelationship in V37 and is no longer read: move the value to npcs[].initialRelationship and remove relationship'));
+      }
+
+      // initialRelationship must stay within -100 to 100 when authored
+      if (npc.initialRelationship !== undefined
+          && (typeof npc.initialRelationship !== 'number' || !Number.isFinite(npc.initialRelationship)
+              || npc.initialRelationship < -100 || npc.initialRelationship > 100)) {
+        errors.push(createError(`npcs.${npcId}.initialRelationship`, `initialRelationship must stay within -100 to 100, got ${JSON.stringify(npc.initialRelationship)}`));
+      }
+
+      // portraits: optional map of portrait name -> image (URL or Voyage image path); npc-portrait effects switch by key
+      if (npc.portraits !== undefined) {
+        if (!npc.portraits || typeof npc.portraits !== 'object' || Array.isArray(npc.portraits)) {
+          errors.push(createError(`npcs.${npcId}.portraits`, `portraits must be an object mapping portrait names to images, got ${Array.isArray(npc.portraits) ? 'array' : typeof npc.portraits}`));
+        } else {
+          for (const [portraitKey, image] of Object.entries(npc.portraits)) {
+            if (typeof image !== 'string' || image.trim() === '') {
+              errors.push(createError(`npcs.${npcId}.portraits.${portraitKey}`, `Portrait "${portraitKey}" must be a non-empty image URL or path, got ${JSON.stringify(image)}`));
+            }
+          }
+        }
       }
 
       // Combat tuning fields: out-of-range values save but the engine clamps them at read time
@@ -816,12 +950,21 @@ function validateReferenceIntegrity(config, errors) {
     }
   }
 
-  // Premade character voice references
-  (Array.isArray(config.premadeCharacters) ? config.premadeCharacters : []).forEach((pc, i) => {
-    if (pc && typeof pc === 'object' && pc.worldVoiceId !== undefined && !worldVoiceKeys.has(pc.worldVoiceId)) {
-      errors.push(createError(`premadeCharacters[${i}].worldVoiceId`, `References non-existent world voice: ${pc.worldVoiceId}${worldVoiceKeys.size === 0 ? ' (worldVoices is missing)' : ''}`));
+  // Premade character references: voice, traits, and the NPC it replaces (all ids)
+  const premadeTraitKeys = new Set(Object.keys(config.traits || {}));
+  const premadeNpcKeys = new Set(Object.keys(config.npcs || {}));
+  for (const [i, pc] of premadeEntries(config)) {
+    if (!pc || typeof pc !== 'object') continue;
+    if (pc.worldVoiceId !== undefined && !worldVoiceKeys.has(pc.worldVoiceId)) {
+      errors.push(createError(`premadeCharacters.${i}.worldVoiceId`, `References non-existent world voice: ${pc.worldVoiceId}${worldVoiceKeys.size === 0 ? ' (worldVoices is missing)' : ''}`));
     }
-  });
+    (Array.isArray(pc.traits) ? pc.traits : []).forEach((t, j) => {
+      if (typeof t === 'string' && !premadeTraitKeys.has(t)) errors.push(createError(`premadeCharacters.${i}.traits[${j}]`, `References non-existent trait: ${t}`));
+    });
+    if (typeof pc.replacesNpc === 'string' && pc.replacesNpc !== '' && !premadeNpcKeys.has(pc.replacesNpc)) {
+      errors.push(createError(`premadeCharacters.${i}.replacesNpc`, `References non-existent npc: ${pc.replacesNpc}`));
+    }
+  }
 
   // npcLevelRange invariants: min/max must be positive whole numbers and min <= max
   const isPositiveWholeNumber = (v) => typeof v === 'number' && Number.isInteger(v) && v > 0;
@@ -1009,14 +1152,11 @@ function validateReferenceIntegrity(config, errors) {
         });
       }
 
-      // startingQuests resolve by quest file id (or unique quest name)
+      // startingQuests hold quest entity ids
       if (start.startingQuests && Array.isArray(start.startingQuests)) {
         const questKeys = config.quests ? new Set(Object.keys(config.quests)) : new Set();
-        const questNames = new Set(Object.values(config.quests ?? {})
-          .map((q) => (q && typeof q.name === 'string' ? q.name : ''))
-          .filter(Boolean));
         start.startingQuests.forEach((questRef, questIdx) => {
-          if (!questKeys.has(questRef) && !questNames.has(questRef)) {
+          if (!questKeys.has(questRef)) {
             errors.push(createError(`${basePath}.startingQuests[${questIdx}]`, `References non-existent quest: ${questRef}`, 'warning'));
           }
         });
@@ -1068,7 +1208,30 @@ function validateReferenceIntegrity(config, errors) {
 
   // Item references
   if (config.itemTypes) {
+    const itemTiers = config.itemSettings?.tiers && typeof config.itemSettings.tiers === 'object' ? config.itemSettings.tiers : {};
+    const currencyName = typeof config.itemSettings?.currencyName === 'string' ? config.itemSettings.currencyName : null;
     for (const [itemId, item] of Object.entries(config.itemTypes)) {
+      // tier / estimatedValue: optional; never on the currency item (matched by name)
+      const isCurrency = currencyName !== null && (item?.name ?? itemId) === currencyName;
+      for (const field of ['tier', 'estimatedValue']) {
+        if (isCurrency && item[field] !== undefined) {
+          errors.push(createError(`itemTypes.${itemId}.${field}`, `The currency item "${currencyName}" uses quantity, not item tiers or estimated value: remove ${field}`));
+        }
+      }
+      if (!isCurrency && item.tier !== undefined && !Object.prototype.hasOwnProperty.call(itemTiers, item.tier)) {
+        errors.push(createError(`itemTypes.${itemId}.tier`, `Tier "${item.tier}" is not configured in itemSettings.tiers. Valid: ${Object.keys(itemTiers).join(', ') || 'none'}`));
+      }
+      if (!isCurrency && item.estimatedValue !== undefined) {
+        if (!Number.isSafeInteger(item.estimatedValue) || item.estimatedValue < 0) {
+          errors.push(createError(`itemTypes.${itemId}.estimatedValue`, `estimatedValue must be a nonnegative whole number (value of one item), got ${JSON.stringify(item.estimatedValue)}`));
+        } else {
+          const range = itemTiers[item.tier]?.valueRange;
+          if (range && typeof range.min === 'number' && typeof range.max === 'number'
+              && (item.estimatedValue < range.min || item.estimatedValue > range.max)) {
+            errors.push(createError(`itemTypes.${itemId}.estimatedValue`, `estimatedValue ${item.estimatedValue} is outside tier "${item.tier}" valueRange ${range.min}-${range.max}`));
+          }
+        }
+      }
       // category
       if (item.category && validCategories.size > 0 && !validCategories.has(item.category)) {
         errors.push(createError(`itemTypes.${itemId}.category`, `Invalid item category: ${item.category}. Valid: ${[...validCategories].join(', ')}`));
@@ -1341,6 +1504,11 @@ function validateReferenceIntegrity(config, errors) {
           } else if (typeof bonus.value !== 'number') {
             errors.push(createError(`${bonusPath}.value`, `Expected number, got ${typeof bonus.value}`));
           }
+
+          // pickCount: optional positive whole number (default 1), how many tier bonus picks this bonus counts as
+          if (bonus.pickCount !== undefined && !(Number.isInteger(bonus.pickCount) && bonus.pickCount >= 1)) {
+            errors.push(createError(`${bonusPath}.pickCount`, `pickCount must be a positive whole number, got ${JSON.stringify(bonus.pickCount)}`));
+          }
         });
       }
     }
@@ -1351,15 +1519,8 @@ function validateReferenceIntegrity(config, errors) {
 // onCompleteEffects validation (same effect schema in both places).
 function buildQuestEventRefs(config) {
   const npcs = config.npcs && typeof config.npcs === 'object' && !Array.isArray(config.npcs) ? config.npcs : {};
-  // NPCs answer to their record key, name, or properName (case-insensitively)
-  const npcNameOwners = new Set();
-  for (const [npcKey, npc] of Object.entries(npcs)) {
-    npcNameOwners.add(normalizeText(npcKey));
-    if (npc && typeof npc === 'object') {
-      if (typeof npc.name === 'string') npcNameOwners.add(normalizeText(npc.name));
-      if (typeof npc.properName === 'string') npcNameOwners.add(normalizeText(npc.properName));
-    }
-  }
+  // NPC fields hold the NPC's entity id
+  const npcNameOwners = new Set(Object.keys(npcs));
   const areaKeys = new Set();
   const locations = config.locations && typeof config.locations === 'object' ? config.locations : {};
   for (const location of Object.values(locations)) {
@@ -1380,24 +1541,26 @@ function buildQuestEventRefs(config) {
     areaKeys,
     npcTypeKeys: config.npcTypes ? new Set(Object.keys(config.npcTypes)) : new Set(),
     skillKeys: config.skills ? new Set(Object.keys(config.skills)) : new Set(),
+    itemKeys: config.itemTypes ? new Set(Object.keys(config.itemTypes)) : new Set(),
+    abilityKeys: config.abilities ? new Set(Object.keys(config.abilities)) : new Set(),
     attributeNames: new Set((config.attributeSettings?.attributeNames ?? []).filter((a) => typeof a === 'string').map(normalizeText)),
     relationshipStageNames: new Set(authoredStageNames.map(normalizeText)),
   };
 }
 
 // Shared check for the npc companion field of NPC conditions/effects: required,
-// selector tokens only in their legal slot, otherwise it must name an authored NPC
-// (record key, name, or properName). A real NPC always wins a selector-shaped name.
+// selector tokens only in their legal slot, otherwise it must hold an authored
+// NPC's entity id. A real NPC id always wins over a selector token.
 function validateTriggerNpcField(fieldPath, npcRef, usage, itemType, refs, errors) {
   if (typeof npcRef !== 'string' || npcRef === '') {
     errors.push(createError(fieldPath, 'Missing required field: npc'));
     return;
   }
-  if (refs.npcNameOwners.has(normalizeText(npcRef))) return;
+  if (refs.npcNameOwners.has(npcRef)) return;
   if (TRIGGER_NPC_SELECTORS.includes(npcRef)) {
     const allowedSelectors = usage === 'condition' ? TRIGGER_NPC_CONDITION_SELECTORS : TRIGGER_NPC_EFFECT_SELECTORS;
     if (itemType === 'npc-portrait' || !allowedSelectors.includes(npcRef)) {
-      errors.push(createError(fieldPath, `${usage} "${itemType}" cannot use "${npcRef}"; conditions take ${TRIGGER_NPC_CONDITION_SELECTORS.join(' or ')} and effects take ${TRIGGER_NPC_EFFECT_SELECTORS.join(' or ')}${itemType === 'npc-portrait' ? ' (npc-portrait takes a name only)' : ''}`));
+      errors.push(createError(fieldPath, `${usage} "${itemType}" cannot use "${npcRef}"; conditions take ${TRIGGER_NPC_CONDITION_SELECTORS.join(' or ')} and effects take ${TRIGGER_NPC_EFFECT_SELECTORS.join(' or ')}${itemType === 'npc-portrait' ? ' (npc-portrait takes an NPC id only)' : ''}`));
     }
     return;
   }
@@ -1485,7 +1648,8 @@ function validateTriggerEffect(effectPath, effect, refs, config, errors) {
   }
 
   // target - optional, only meaningful on player-* effects (player-resource,
-  // player-traits, player-level, player-experience, player-skill, player-attribute)
+  // player-traits, player-level, player-experience, player-skill, player-attribute,
+  // player-abilities) and item-add / item-remove
   if (effect.target !== undefined && !VALID_EFFECT_TARGETS.includes(effect.target)) {
     errors.push(createError(`${effectPath}.target`, `Invalid target: ${effect.target}. Valid: ${VALID_EFFECT_TARGETS.join(', ')}`));
   }
@@ -1541,18 +1705,37 @@ function validateTriggerEffect(effectPath, effect, refs, config, errors) {
   }
 
   // NPC effects: npc must name an authored NPC or an effect-legal selector
-  // (npc-portrait takes a name only)
+  // (npc-portrait takes an NPC id only)
   if (NPC_EFFECT_TYPES.includes(effect.type)) {
     validateTriggerNpcField(`${effectPath}.npc`, effect.npc, 'effect', effect.type, refs, errors);
   }
 
-  // npc-portrait values must be https URLs on official Latitude image hosting;
+  // npc-portrait values are either a key of the target NPC's `portraits` map (switches to
+  // that named portrait) or an https URL on official Latitude image hosting;
   // anything else is ignored at apply time
   if (effect.type === 'npc-portrait') {
+    const portraits = config?.npcs?.[effect.npc]?.portraits;
+    const isPortraitKey = portraits && typeof portraits === 'object' && !Array.isArray(portraits)
+      && Object.prototype.hasOwnProperty.call(portraits, effect.value);
     if (typeof effect.value !== 'string' || effect.value === '') {
-      errors.push(createError(`${effectPath}.value`, 'Missing required field: value (image URL)'));
-    } else if (!isOfficialImageHostingUrl(effect.value)) {
-      errors.push(createError(`${effectPath}.value`, 'npc-portrait must use an official Latitude image-hosting URL (https, on Latitude image infrastructure)'));
+      errors.push(createError(`${effectPath}.value`, 'Missing required field: value (a portraits key of the NPC, or an image URL)'));
+    } else if (!isPortraitKey && !isOfficialImageHostingUrl(effect.value)) {
+      errors.push(createError(`${effectPath}.value`, `npc-portrait value must be a key of the NPC's portraits map${portraits ? ` (${Object.keys(portraits).join(', ')})` : ''} or an official Latitude image-hosting URL (https, on Latitude image infrastructure)`));
+    }
+  }
+
+  // party-* effects hold ids from the matching catalog
+  const PARTY_PLACE_EFFECT_TARGETS = {
+    'party-realm': ['realmKeys', 'realm'],
+    'party-region': ['regionKeys', 'region'],
+    'party-location': ['locationKeys', 'location'],
+    'party-area': ['areaKeys', 'area'],
+  };
+  if (PARTY_PLACE_EFFECT_TARGETS[effect.type] && typeof effect.value === 'string' && effect.value !== ''
+      && normalizeText(effect.value) !== 'wilderness') {
+    const [refSet, label] = PARTY_PLACE_EFFECT_TARGETS[effect.type];
+    if (refs[refSet] && !refs[refSet].has(effect.value)) {
+      errors.push(createError(`${effectPath}.value`, `References non-existent ${label}: ${effect.value}`, 'warning'));
     }
   }
 
@@ -1575,14 +1758,13 @@ function validateTriggerEffect(effectPath, effect, refs, config, errors) {
       // location defines areas the area must be one of them. An area-less location
       // mirrors its own name as the area label, so any area string is accepted there.
       if (hasLocation && normalizeText(effect.location) !== 'wilderness') {
-        const locationEntry = Object.entries(config.locations ?? {})
-          .find(([key, loc]) => key === effect.location || normalizeText(loc?.name) === normalizeText(effect.location));
+        const locationEntry = Object.entries(config.locations ?? {}).find(([key]) => key === effect.location);
         if (!locationEntry) {
           errors.push(createError(`${effectPath}.location`, `npc-placement destination is unusable: location "${effect.location}" not found`));
         } else if (hasArea) {
           const areas = locationEntry[1]?.areas;
           const areaKeys = areas && typeof areas === 'object' ? Object.keys(areas) : [];
-          if (areaKeys.length > 0 && !areaKeys.some((key) => key === effect.area || normalizeText(key) === normalizeText(effect.area))) {
+          if (areaKeys.length > 0 && !areaKeys.includes(effect.area)) {
             errors.push(createError(`${effectPath}.area`, `npc-placement destination is unusable: area "${effect.area}" not found in location "${effect.location}"`));
           }
         }
@@ -1613,6 +1795,99 @@ function validateTriggerEffect(effectPath, effect, refs, config, errors) {
     }
   }
 
+  if (effect.type === 'time-of-day') {
+    if (effect.operator !== 'set') {
+      errors.push(createError(`${effectPath}.operator`, `${effect.operator === undefined ? 'Missing required operator' : `Invalid operator "${effect.operator}"`}: time-of-day effects use "set"`));
+    }
+    if (!VALID_TIMES_OF_DAY.includes(effect.value)) {
+      errors.push(createError(`${effectPath}.value`, `Invalid time of day ${JSON.stringify(effect.value)}. Valid: ${VALID_TIMES_OF_DAY.join(', ')}`));
+    }
+  }
+
+  if (effect.type === 'day') {
+    if (!VALID_DAY_EFFECT_OPERATORS.includes(effect.operator)) {
+      errors.push(createError(`${effectPath}.operator`, `Invalid operator ${JSON.stringify(effect.operator)} for day effect. Valid: ${VALID_DAY_EFFECT_OPERATORS.join(', ')}`));
+    }
+    if (typeof effect.value !== 'number') {
+      errors.push(createError(`${effectPath}.value`, `Value for day must be a number, got ${JSON.stringify(effect.value)}`));
+    }
+  }
+
+  // Location effects name an authored location
+  if (['location-hidden', 'location-move', 'location-image'].includes(effect.type)) {
+    if (typeof effect.location !== 'string' || effect.location === '') {
+      errors.push(createError(`${effectPath}.location`, 'Missing required field: location'));
+    } else if (!refs.locationKeys.has(effect.location)) {
+      errors.push(createError(`${effectPath}.location`, `References non-existent location: ${effect.location}`));
+    }
+  }
+
+  if (effect.type === 'location-hidden') {
+    if (!VALID_BOOLEAN_EFFECT_OPERATORS.includes(effect.operator)) {
+      errors.push(createError(`${effectPath}.operator`, `Invalid operator ${JSON.stringify(effect.operator)} for location-hidden. Valid: ${VALID_BOOLEAN_EFFECT_OPERATORS.join(', ')}`));
+    }
+    if (effect.value !== undefined && typeof effect.value !== 'boolean') {
+      errors.push(createError(`${effectPath}.value`, `Value for location-hidden must be a boolean, got ${JSON.stringify(effect.value)}`));
+    }
+  }
+
+  if (effect.type === 'location-move') {
+    if (!VALID_LOCATION_MOVE_OPERATORS.includes(effect.operator)) {
+      errors.push(createError(`${effectPath}.operator`, `Invalid operator ${JSON.stringify(effect.operator)} for location-move. Valid: ${VALID_LOCATION_MOVE_OPERATORS.join(', ')}`));
+    }
+    if (effect.x === undefined && effect.y === undefined && effect.region === undefined) {
+      errors.push(createError(effectPath, 'location-move needs at least one of x, y, or region'));
+    }
+    for (const axis of ['x', 'y']) {
+      if (effect[axis] !== undefined && typeof effect[axis] !== 'number') {
+        errors.push(createError(`${effectPath}.${axis}`, `${axis} must be a number, got ${JSON.stringify(effect[axis])}`));
+      }
+    }
+    if (effect.region !== undefined && !refs.regionKeys.has(effect.region)) {
+      errors.push(createError(`${effectPath}.region`, `References non-existent region: ${effect.region}`));
+    }
+  }
+
+  if (effect.type === 'location-image') {
+    if (effect.operator !== 'set') {
+      errors.push(createError(`${effectPath}.operator`, `${effect.operator === undefined ? 'Missing required operator' : `Invalid operator "${effect.operator}"`}: location-image effects use "set"`));
+    }
+    if (typeof effect.value !== 'string' || effect.value === '') {
+      errors.push(createError(`${effectPath}.value`, 'Missing required field: value (image URL)'));
+    } else if (!isOfficialImageHostingUrl(effect.value)) {
+      errors.push(createError(`${effectPath}.value`, 'location-image should use an official Latitude image-hosting URL (https, on Latitude image infrastructure)', 'warning'));
+    }
+    if (effect.area !== undefined && typeof effect.location === 'string') {
+      const areas = config.locations?.[effect.location]?.areas;
+      if (areas && typeof areas === 'object' && !Object.prototype.hasOwnProperty.call(areas, effect.area)) {
+        errors.push(createError(`${effectPath}.area`, `References non-existent area "${effect.area}" in location "${effect.location}"`));
+      }
+    }
+  }
+
+  if (effect.type === 'player-abilities') {
+    if (!VALID_PLAYER_ABILITIES_OPERATORS.includes(effect.operator)) {
+      errors.push(createError(`${effectPath}.operator`, `Invalid operator ${JSON.stringify(effect.operator)} for player-abilities. Valid: ${VALID_PLAYER_ABILITIES_OPERATORS.join(', ')}`));
+    }
+    if (typeof effect.value !== 'string' || effect.value === '') {
+      errors.push(createError(`${effectPath}.value`, 'Missing required field: value (ability name)'));
+    } else if (!refs.abilityKeys.has(effect.value)) {
+      errors.push(createError(`${effectPath}.value`, `References non-existent ability: ${effect.value}`, 'warning'));
+    }
+  }
+
+  // item-add / item-remove: item names an authored item type; quantity optional
+  if (effect.type === 'item-add' || effect.type === 'item-remove') {
+    if (typeof effect.item !== 'string' || effect.item === '') {
+      errors.push(createError(`${effectPath}.item`, 'Missing required field: item'));
+    } else if (!refs.itemKeys.has(effect.item)) {
+      errors.push(createError(`${effectPath}.item`, `References non-existent item: ${effect.item}`, 'warning'));
+    }
+    if (effect.quantity !== undefined && (typeof effect.quantity !== 'number' || !Number.isInteger(effect.quantity) || effect.quantity < 1)) {
+      errors.push(createError(`${effectPath}.quantity`, `quantity must be a whole number >= 1, got ${JSON.stringify(effect.quantity)}`));
+    }
+  }
+
   if (['win-game', 'lose-game', 'end-game'].includes(effect.type)) {
     if (effect.endScope !== undefined && !VALID_END_GAME_SCOPES.includes(effect.endScope)) {
       errors.push(createError(`${effectPath}.endScope`, `Invalid endScope: ${effect.endScope}. Valid: ${VALID_END_GAME_SCOPES.join(', ')}`));
@@ -1625,7 +1900,7 @@ function validateTriggerEffect(effectPath, effect, refs, config, errors) {
 
 function validateTriggers(config, errors) {
   const refs = buildQuestEventRefs(config);
-  validateTriggerSection('triggers', config.triggers, refs, config, errors);
+  validateTriggerSection('triggerDefinitions', config.triggerDefinitions, refs, config, errors);
   validateTriggerSection('questTriggers', config.questTriggers, refs, config, errors);
 }
 
@@ -1749,26 +2024,29 @@ function validateGameplayMusicSettings(config, errors) {
 // When customization is disabled, players can only pick premade characters, so the
 // world must actually ship usable premades.
 function validateCharacterCreationSettings(config, errors) {
+  if (config.characterCreationSettings && typeof config.characterCreationSettings.premadeCustomizationEnabled !== 'boolean') {
+    errors.push(createError('characterCreationSettings.premadeCustomizationEnabled', 'Missing required boolean: premadeCustomizationEnabled (whether a picked premade can be customized during creation)'));
+  }
   if (config.characterCreationSettings?.customizationEnabled !== false) return;
 
-  const premades = Array.isArray(config.premadeCharacters) ? config.premadeCharacters : [];
+  const premades = premadeEntries(config);
   if (premades.length === 0) {
     errors.push(createError('premadeCharacters', 'customizationEnabled is false, so at least one premade character is required'));
     return;
   }
   const seenNames = new Set();
-  premades.forEach((pc, i) => {
+  for (const [i, pc] of premades) {
     const name = typeof pc?.name === 'string' ? pc.name.trim() : '';
     if (!name) {
-      errors.push(createError(`premadeCharacters[${i}].name`, 'customizationEnabled is false, so every premade character needs a name'));
-      return;
+      errors.push(createError(`premadeCharacters.${i}.name`, 'customizationEnabled is false, so every premade character needs a name'));
+      continue;
     }
     const normalized = name.toLowerCase();
     if (seenNames.has(normalized)) {
-      errors.push(createError(`premadeCharacters[${i}].name`, `Duplicate premade character name: ${pc.name}`));
+      errors.push(createError(`premadeCharacters.${i}.name`, `Duplicate premade character name: ${pc.name}`));
     }
     seenNames.add(normalized);
-  });
+  }
 }
 
 // Trait category entries: subcategory shape plus reference integrity of trait lists
@@ -2014,11 +2292,6 @@ function validateTriggerSection(section, triggersValue, refs, config, errors) {
   triggerEntries.forEach(([key, trigger], idx) => {
     const basePath = isArrayForm ? `${section}[${idx}]` : `${section}.${key}`;
 
-    // Name must match object key (engine re-fires non-recurring triggers when mismatched)
-    if (!isArrayForm && typeof trigger.name === 'string' && trigger.name !== key) {
-      errors.push(createError(`${basePath}.name`, `Trigger name "${trigger.name}" does not match key "${key}"`));
-    }
-
     // Names under the engine-generated quest progress prefix are reserved
     const triggerName = typeof trigger.name === 'string' ? trigger.name : String(key);
     if (triggerName.startsWith(RESERVED_QUEST_PROGRESS_TRIGGER_PREFIX)
@@ -2082,9 +2355,9 @@ function validateTriggerSection(section, triggersValue, refs, config, errors) {
 
         // Operator validation based on condition type
         if (cond.operator) {
-          const isStringCondition = ['story-text', 'action-text', 'party-realm', 'party-region', 'party-location', 'party-area', 'read-string', 'quest-status', 'narrative-event-status', 'npc-relationship-stage', 'npc-realm', 'npc-region', 'npc-location', 'npc-area', 'npc-type'].includes(cond.type);
+          const isStringCondition = ['time-of-day', 'story-start', 'story-text', 'action-text', 'party-realm', 'party-region', 'party-location', 'party-area', 'read-string', 'quest-status', 'narrative-event-status', 'npc-relationship-stage', 'npc-realm', 'npc-region', 'npc-location', 'npc-area', 'npc-type'].includes(cond.type);
           // action-success-level uses the number-operator set (ordinal comparison over its enum)
-          const isNumberCondition = ['player-level', 'game-tick', 'player-resource', 'read-number', 'npc-relationship', 'skill-value', 'npc-health', 'npc-health-percent', 'action-success-level'].includes(cond.type);
+          const isNumberCondition = ['player-level', 'game-tick', 'player-resource', 'read-number', 'npc-relationship', 'skill-value', 'npc-health', 'npc-health-percent', 'action-success-level', 'day', 'player-item'].includes(cond.type);
           const isBooleanCondition = ['read-boolean', 'npc-in-scene', 'npc-in-party', 'npc-in-combat'].includes(cond.type);
           const isArrayCondition = ['player-traits', 'quests-completed', 'read-array'].includes(cond.type);
 
@@ -2096,6 +2369,38 @@ function validateTriggerSection(section, triggersValue, refs, config, errors) {
             errors.push(createError(`${condPath}.operator`, `Invalid operator for boolean condition: ${cond.operator}`));
           } else if (isArrayCondition && !VALID_ARRAY_OPERATORS.includes(cond.operator)) {
             errors.push(createError(`${condPath}.operator`, `Invalid operator for array condition: ${cond.operator}`));
+          }
+        }
+
+        // story-start: value is the key of the story start the game began from
+        if (cond.type === 'story-start') {
+          if (typeof cond.value !== 'string' || cond.value === '') {
+            errors.push(createError(`${condPath}.value`, 'Missing required field: value (a story start key)'));
+          } else if (['equals', 'notEquals'].includes(cond.operator ?? 'equals') && !Object.prototype.hasOwnProperty.call(config.storyStarts ?? {}, cond.value)) {
+            errors.push(createError(`${condPath}.value`, `References non-existent story start: ${cond.value}`, 'warning'));
+          }
+        }
+
+        // time-of-day: string comparison against the party's time of day (empty until
+        // set). With equals/notEquals only these names can ever match
+        if (cond.type === 'time-of-day') {
+          if (typeof cond.value !== 'string' || cond.value === '') {
+            errors.push(createError(`${condPath}.value`, `Missing required field: value. Valid: ${VALID_TIMES_OF_DAY.join(', ')}`));
+          } else if (['equals', 'notEquals'].includes(cond.operator) && !VALID_TIMES_OF_DAY.includes(cond.value)) {
+            errors.push(createError(`${condPath}.value`, `Unknown time of day "${cond.value}"; this condition never matches. Valid: ${VALID_TIMES_OF_DAY.join(', ')}`, 'warning'));
+          }
+        }
+
+        // day / player-item: numeric comparison; player-item counts an authored item
+        if (cond.type === 'day' || cond.type === 'player-item') {
+          if (cond.operator === undefined) errors.push(createError(`${condPath}.operator`, 'Missing required field: operator'));
+          if (typeof cond.value !== 'number') errors.push(createError(`${condPath}.value`, `Value for ${cond.type} must be a number, got ${JSON.stringify(cond.value)}`));
+        }
+        if (cond.type === 'player-item') {
+          if (typeof cond.item !== 'string' || cond.item === '') {
+            errors.push(createError(`${condPath}.item`, 'Missing required field: item'));
+          } else if (!refs.itemKeys.has(cond.item)) {
+            errors.push(createError(`${condPath}.item`, `References non-existent item: ${cond.item}`, 'warning'));
           }
         }
 
@@ -2158,14 +2463,19 @@ function validateTriggerSection(section, triggersValue, refs, config, errors) {
           errors.push(createError(`${condPath}.value`, `References non-existent relationship stage: ${cond.value}`, 'warning'));
         }
 
-        // npc location-chain condition values reference the matching catalog
+        // party and npc location-chain condition values hold ids from the matching catalog
         const NPC_PLACE_CONDITION_TARGETS = {
           'npc-realm': ['realmKeys', 'realm'],
           'npc-region': ['regionKeys', 'region'],
           'npc-location': ['locationKeys', 'location'],
           'npc-area': ['areaKeys', 'area'],
+          'party-realm': ['realmKeys', 'realm'],
+          'party-region': ['regionKeys', 'region'],
+          'party-location': ['locationKeys', 'location'],
+          'party-area': ['areaKeys', 'area'],
         };
-        if (NPC_PLACE_CONDITION_TARGETS[cond.type] && typeof cond.value === 'string' && cond.value !== '') {
+        if (NPC_PLACE_CONDITION_TARGETS[cond.type] && typeof cond.value === 'string' && cond.value !== ''
+            && normalizeText(cond.value) !== 'wilderness') {
           const [refSet, label] = NPC_PLACE_CONDITION_TARGETS[cond.type];
           if (!refs[refSet].has(cond.value)) {
             errors.push(createError(`${condPath}.value`, `References non-existent ${label}: ${cond.value}`, 'warning'));
@@ -2188,6 +2498,15 @@ function validateTriggerSection(section, triggersValue, refs, config, errors) {
 
       trigger.effects.forEach((effect, effectIdx) => {
         validateTriggerEffect(`${basePath}.effects[${effectIdx}]`, effect, refs, config, errors);
+      });
+
+      // satisfyingNPCs needs a condition selector in the same trigger to draw from
+      const hasConditionSelector = Array.isArray(trigger.conditions)
+        && trigger.conditions.some((c) => c && TRIGGER_NPC_CONDITION_SELECTORS.includes(c.npc));
+      trigger.effects.forEach((effect, effectIdx) => {
+        if (effect?.npc === 'satisfyingNPCs' && !hasConditionSelector) {
+          errors.push(createError(`${basePath}.effects[${effectIdx}].npc`, `satisfyingNPCs acts on the NPCs a ${TRIGGER_NPC_CONDITION_SELECTORS.join(' / ')} condition matched; add such a condition to this trigger`));
+        }
       });
     }
   });
@@ -2311,8 +2630,9 @@ function validateCharacterLimits(config, errors, warnings) {
 
   // Section limits
   for (const [section, limit] of Object.entries(LIMITS.sections)) {
-    if (config[section]) {
-      const size = getJsonLength(config[section]);
+    const value = sectionValue(config, section);
+    if (value) {
+      const size = getJsonLength(value);
       if (size > limit) {
         errors.push(createError(section, `Section too large: ${size.toLocaleString()} chars (max: ${limit.toLocaleString()})`));
       }
@@ -2327,8 +2647,8 @@ function validateCharacterLimits(config, errors, warnings) {
     }
   }
 
-  if (config.triggers) {
-    const triggers = Array.isArray(config.triggers) ? config.triggers : Object.values(config.triggers);
+  if (config.triggerDefinitions) {
+    const triggers = Array.isArray(config.triggerDefinitions) ? config.triggerDefinitions : Object.values(config.triggerDefinitions);
     const hasSemantic = (trigger) =>
       trigger.conditions && trigger.conditions.some((c) => c.type === 'story' || c.type === 'action');
     let semanticCount = 0;
@@ -2338,10 +2658,10 @@ function validateCharacterLimits(config, errors, warnings) {
       else mechanicalCount++;
     }
     if (semanticCount > LIMITS.counts.semanticTriggers) {
-      errors.push(createError('triggers', `Too many semantic triggers: ${semanticCount} (max: ${LIMITS.counts.semanticTriggers})`));
+      errors.push(createError('triggerDefinitions', `Too many semantic triggers: ${semanticCount} (max: ${LIMITS.counts.semanticTriggers})`));
     }
     if (mechanicalCount > LIMITS.counts.mechanicalTriggers) {
-      errors.push(createError('triggers', `Too many mechanical triggers: ${mechanicalCount} (max: ${LIMITS.counts.mechanicalTriggers})`));
+      errors.push(createError('triggerDefinitions', `Too many mechanical triggers: ${mechanicalCount} (max: ${LIMITS.counts.mechanicalTriggers})`));
     }
   }
 
@@ -2365,7 +2685,9 @@ function validateCharacterLimits(config, errors, warnings) {
       errors.push(createError(path, `Too many entries: ${arr.length} (max: ${limit})`));
     }
   };
-  checkArrayCount(config.premadeCharacters, 'premadeCharacters', LIMITS.counts.premadeCharacters);
+  if (premadeEntries(config).length > LIMITS.counts.premadeCharacters) {
+    errors.push(createError('premadeCharacters', `Too many entries: ${premadeEntries(config).length} (max: ${LIMITS.counts.premadeCharacters})`));
+  }
   checkArrayCount(config.itemSettings?.itemCategories, 'itemSettings.itemCategories', LIMITS.counts.itemCategories);
   checkArrayCount(config.itemSettings?.itemSlots, 'itemSettings.itemSlots', LIMITS.counts.itemSlots);
   checkArrayCount(config.combatSettings?.damageTypes, 'combatSettings.damageTypes', LIMITS.counts.damageTypes);
@@ -2402,12 +2724,12 @@ function validateCharacterLimits(config, errors, warnings) {
       }
     }
   }
-  (config.premadeCharacters ?? []).forEach((pc, i) => {
+  for (const [i, pc] of premadeEntries(config)) {
     const len = getJsonLength(pc);
     if (len > LIMITS.settingsEntries.premadeCharacter) {
-      errors.push(createError(`premadeCharacters[${i}]`, `Too long: ${len} chars (max: ${LIMITS.settingsEntries.premadeCharacter})`));
+      errors.push(createError(`premadeCharacters.${i}`, `Too long: ${len} chars (max: ${LIMITS.settingsEntries.premadeCharacter})`));
     }
-  });
+  }
 
   // Field limits
   if (config.storySettings?.worldBackground?.length > LIMITS.fields.worldBackground) {
@@ -2583,15 +2905,15 @@ function validateCharacterLimits(config, errors, warnings) {
       errors.push(createError('traitCategories', `Too many starting trait selections: ${totalSelections} (max: ${LIMITS.counts.startingTraitSelections}, sum of maxSelections across all categories)`));
     }
   }
-  (config.premadeCharacters ?? []).forEach((pc, i) => {
+  for (const [i, pc] of premadeEntries(config)) {
     if (Array.isArray(pc?.traits) && pc.traits.length > LIMITS.counts.startingTraitSelections) {
-      errors.push(createError(`premadeCharacters[${i}].traits`, `Too many traits: ${pc.traits.length} (max: ${LIMITS.counts.startingTraitSelections})`));
+      errors.push(createError(`premadeCharacters.${i}.traits`, `Too many traits: ${pc.traits.length} (max: ${LIMITS.counts.startingTraitSelections})`));
     }
-  });
+  }
 }
 
 function validateTypeChecks(config, errors) {
-  // The V36 schema only accepts the literal 36
+  // heroesVersion is engine-stamped (the V37 schema only accepts the literal 37); not authored
 
   // imageModelSource replaced the old imageModelSources object; it is a plain string id
   if (config.imageModelSource !== undefined && typeof config.imageModelSource !== 'string') {
@@ -2643,14 +2965,14 @@ function validateTypeChecks(config, errors) {
     checkNumber('attributeSettings.attributeBonusModifier', as.attributeBonusModifier);
 
     // Validate attributeStatModifiers structure
-    // Strict format: { "Attribute": { variable: "resourceName", amount: number } }
-    // String format is NOT accepted
+    // Format: { "Attribute": [ { variable: "resourceName", amount: number }, ... ] }
+    // One attribute may boost several resources; a bare { variable, amount } object or a string is NOT accepted
     if (as.attributeStatModifiers && typeof as.attributeStatModifiers === 'object') {
       const validAttributeNames = as.attributeNames ? new Set(as.attributeNames.map(a => a.toLowerCase())) : new Set();
       const validResourceKeys = buildResourceKeySet(config);
       const validResources = config.resourceSettings ? Object.keys(config.resourceSettings) : [];
 
-      for (const [attrId, modifier] of Object.entries(as.attributeStatModifiers)) {
+      for (const [attrId, modifiers] of Object.entries(as.attributeStatModifiers)) {
         // Check that the attribute name is valid
         if (!validAttributeNames.has(attrId.toLowerCase())) {
           errors.push(createError(
@@ -2659,39 +2981,43 @@ function validateTypeChecks(config, errors) {
           ));
         }
 
-        if (typeof modifier === 'string') {
-          // String format is NOT valid - must be object { variable, amount }
+        if (!Array.isArray(modifiers)) {
+          const got = typeof modifiers === 'string' ? `string "${modifiers}"`
+            : modifiers && typeof modifiers === 'object' ? 'a single { variable, amount } object (wrap it in a list)'
+            : typeof modifiers;
           errors.push(createError(
             `attributeSettings.attributeStatModifiers.${attrId}`,
-            `Expected { variable: string, amount: number } but got string "${modifier}"`
+            `Expected a list of { variable: string, amount: number } but got ${got}`
           ));
-        } else if (modifier && typeof modifier === 'object') {
-          // Required format: { variable, amount }
+          continue;
+        }
+
+        modifiers.forEach((modifier, i) => {
+          const modPath = `attributeSettings.attributeStatModifiers.${attrId}[${i}]`;
+          if (!modifier || typeof modifier !== 'object' || Array.isArray(modifier)) {
+            errors.push(createError(modPath, `Expected { variable: string, amount: number } but got ${Array.isArray(modifier) ? 'array' : typeof modifier}`));
+            return;
+          }
           if (modifier.amount === undefined) {
-            errors.push(createError(`attributeSettings.attributeStatModifiers.${attrId}.amount`, 'Missing required field: amount'));
+            errors.push(createError(`${modPath}.amount`, 'Missing required field: amount'));
           } else {
-            checkNumber(`attributeSettings.attributeStatModifiers.${attrId}.amount`, modifier.amount);
+            checkNumber(`${modPath}.amount`, modifier.amount);
           }
           if (modifier.variable === undefined) {
-            errors.push(createError(`attributeSettings.attributeStatModifiers.${attrId}.variable`, 'Missing required field: variable'));
+            errors.push(createError(`${modPath}.variable`, 'Missing required field: variable'));
           } else {
-            checkString(`attributeSettings.attributeStatModifiers.${attrId}.variable`, modifier.variable);
+            checkString(`${modPath}.variable`, modifier.variable);
             // Validate that variable references a valid resourceSettings key
             if (typeof modifier.variable === 'string' && config.resourceSettings) {
               if (!validResourceKeys.has(normalizeText(modifier.variable))) {
                 errors.push(createError(
-                  `attributeSettings.attributeStatModifiers.${attrId}.variable`,
+                  `${modPath}.variable`,
                   `Invalid variable "${modifier.variable}" - must reference a valid resourceSettings key. Valid options: ${validResources.join(', ')}`
                 ));
               }
             }
           }
-        } else {
-          errors.push(createError(
-            `attributeSettings.attributeStatModifiers.${attrId}`,
-            `Expected { variable: string, amount: number } but got ${typeof modifier}`
-          ));
-        }
+        });
       }
     }
   }
@@ -2716,8 +3042,73 @@ function validateTypeChecks(config, errors) {
   // combatSettings
   if (config.combatSettings) {
     const cs = config.combatSettings;
-    checkNumber('combatSettings.minCombatXP', cs.minCombatXP);
-    checkNumber('combatSettings.baseCombatXP', cs.baseCombatXP);
+    for (const retired of RETIRED_COMBAT_SETTINGS) {
+      if (cs[retired] !== undefined) {
+        errors.push(createError(`combatSettings.${retired}`, `${retired} was replaced by combatSettings.tierXPRewards (XP per defeated NPC tier); the engine ignores it. Remove it`));
+      }
+    }
+    if (cs.tierXPRewards !== undefined) {
+      checkObject('combatSettings.tierXPRewards', cs.tierXPRewards);
+      if (cs.tierXPRewards && typeof cs.tierXPRewards === 'object' && !Array.isArray(cs.tierXPRewards)) {
+        for (const tierId of COMBAT_XP_TIER_IDS) {
+          if (cs.tierXPRewards[tierId] === undefined) {
+            errors.push(createError(`combatSettings.tierXPRewards.${tierId}`, `Missing required field: ${tierId}`));
+          } else {
+            checkNumber(`combatSettings.tierXPRewards.${tierId}`, cs.tierXPRewards[tierId]);
+          }
+        }
+        for (const tierId of Object.keys(cs.tierXPRewards)) {
+          if (!COMBAT_XP_TIER_IDS.includes(tierId)) {
+            errors.push(createError(`combatSettings.tierXPRewards.${tierId}`, `Unknown tier "${tierId}" - valid tiers: ${COMBAT_XP_TIER_IDS.join(', ')}`));
+          }
+        }
+      }
+    }
+    // Learned-ability tiers: abilityTiers and defaultTierId come as a pair
+    if (cs.abilityTiers !== undefined || cs.defaultTierId !== undefined) {
+      if (!Array.isArray(cs.abilityTiers) || cs.abilityTiers.length < 1 || cs.abilityTiers.length > 10) {
+        errors.push(createError('combatSettings.abilityTiers', 'Define between 1 and 10 ability tiers (required once abilityTiers or defaultTierId is set)'));
+      } else {
+        const ids = new Set();
+        const names = new Set();
+        cs.abilityTiers.forEach((tier, idx) => {
+          const tierPath = `combatSettings.abilityTiers[${idx}]`;
+          if (!tier || typeof tier !== 'object') { errors.push(createError(tierPath, 'Ability tier must be an object')); return; }
+          for (const [field, max] of [['id', 128], ['name', 120]]) {
+            const value = tier[field];
+            if (typeof value !== 'string' || value.trim() === '') {
+              errors.push(createError(`${tierPath}.${field}`, `Missing required field: ${field}`));
+            } else {
+              if (value.length > max) errors.push(createError(`${tierPath}.${field}`, `Too long: ${value.length} chars (max: ${max})`));
+              const key = value.trim().toLowerCase();
+              const seen = field === 'id' ? ids : names;
+              if (seen.has(key)) errors.push(createError(`${tierPath}.${field}`, `Duplicate ability tier ${field}: ${value}`));
+              seen.add(key);
+            }
+          }
+          if (typeof tier.bonus !== 'number' || tier.bonus < 0 || tier.bonus > 25) {
+            errors.push(createError(`${tierPath}.bonus`, `bonus must be a number from 0 to 25, got ${JSON.stringify(tier.bonus)}`));
+          }
+          if (!Number.isSafeInteger(tier.cooldown) || tier.cooldown < 0) {
+            errors.push(createError(`${tierPath}.cooldown`, `cooldown must be a whole number of turns >= 0, got ${JSON.stringify(tier.cooldown)}`));
+          }
+          if (tier.guidance !== undefined && (typeof tier.guidance !== 'string' || tier.guidance.length > 2_000)) {
+            errors.push(createError(`${tierPath}.guidance`, 'guidance must be a string of at most 2,000 chars'));
+          }
+          for (const field of Object.keys(tier)) {
+            if (!['id', 'name', 'cooldown', 'bonus', 'guidance'].includes(field)) {
+              errors.push(createError(`${tierPath}.${field}`, `Unknown field "${field}" - not in schema`));
+            }
+          }
+        });
+        if (typeof cs.defaultTierId !== 'string' || !ids.has(cs.defaultTierId.trim().toLowerCase())) {
+          errors.push(createError('combatSettings.defaultTierId', `defaultTierId must name one of the abilityTiers ids, got ${JSON.stringify(cs.defaultTierId)}`));
+        }
+      }
+    }
+    if (cs.abilityLearningInterval !== undefined && (!Number.isSafeInteger(cs.abilityLearningInterval) || cs.abilityLearningInterval < 0)) {
+      errors.push(createError('combatSettings.abilityLearningInterval', `abilityLearningInterval must be a whole number of turns >= 0, got ${JSON.stringify(cs.abilityLearningInterval)}`));
+    }
     checkNumber('combatSettings.abilityCooldown', cs.abilityCooldown);
     checkNumber('combatSettings.abilityBonus', cs.abilityBonus);
     checkNumber('combatSettings.npcDailyHealingAmount', cs.npcDailyHealingAmount);
@@ -2750,6 +3141,104 @@ function validateTypeChecks(config, errors) {
     checkArray('itemSettings.itemCategories', is.itemCategories);
     checkArray('itemSettings.itemSlots', is.itemSlots);
     checkArray('itemSettings.startingItems', is.startingItems);
+    if (is.tierGenerationEnabled !== undefined) checkBoolean('itemSettings.tierGenerationEnabled', is.tierGenerationEnabled);
+    if (is.imageGenerationEnabled !== undefined) checkBoolean('itemSettings.imageGenerationEnabled', is.imageGenerationEnabled);
+
+    // Validate item rarity tiers
+    if (is.tiers !== undefined) {
+      checkObject('itemSettings.tiers', is.tiers);
+      if (is.tiers && typeof is.tiers === 'object' && !Array.isArray(is.tiers)) {
+        const tierEntries = Object.entries(is.tiers);
+        if (tierEntries.length < ITEM_TIER_COUNT.min || tierEntries.length > ITEM_TIER_COUNT.max) {
+          errors.push(createError('itemSettings.tiers', `Configure between ${ITEM_TIER_COUNT.min} and ${ITEM_TIER_COUNT.max} item tiers (found ${tierEntries.length})`));
+        }
+        const seenNames = new Map();
+        const seenColors = new Map();
+        for (const [tierId, tier] of tierEntries) {
+          const tierPath = `itemSettings.tiers.${tierId}`;
+          if (!ITEM_TIER_ID_PATTERN.test(tierId)) {
+            errors.push(createError(tierPath, `Tier id "${tierId}" must be 1-48 lowercase letters, numbers, underscores or hyphens, starting with a letter`));
+          }
+          if (!tier || typeof tier !== 'object' || Array.isArray(tier)) {
+            errors.push(createError(tierPath, 'Item tier must be an object'));
+            continue;
+          }
+          for (const field of ['displayName', 'color', 'description', 'rarityGuidance', 'generationAllowed', 'valueRange']) {
+            if (tier[field] === undefined) errors.push(createError(`${tierPath}.${field}`, `Missing required field: ${field}`));
+          }
+          // displayName may be empty, but non-empty names must be distinct
+          checkString(`${tierPath}.displayName`, tier.displayName);
+          if (typeof tier.displayName === 'string' && tier.displayName.trim() !== '') {
+            const nameKey = tier.displayName.trim().toLowerCase();
+            if (seenNames.has(nameKey)) errors.push(createError(`${tierPath}.displayName`, `Tier display names must be distinct ("${tier.displayName}" is also used by ${seenNames.get(nameKey)})`));
+            else seenNames.set(nameKey, tierId);
+          }
+          checkString(`${tierPath}.color`, tier.color);
+          if (typeof tier.color === 'string') {
+            if (!/^#[0-9a-fA-F]{6}$/.test(tier.color)) {
+              errors.push(createError(`${tierPath}.color`, `Color must be a #RRGGBB hex string, got "${tier.color}"`));
+            } else {
+              const colorKey = tier.color.toLowerCase();
+              if (seenColors.has(colorKey)) errors.push(createError(`${tierPath}.color`, `Each tier needs a visually distinct color (${tier.color} is also used by ${seenColors.get(colorKey)})`));
+              else seenColors.set(colorKey, tierId);
+            }
+          }
+          for (const field of ['description', 'rarityGuidance']) {
+            checkString(`${tierPath}.${field}`, tier[field]);
+            if (typeof tier[field] === 'string' && tier[field].trim() === '') {
+              errors.push(createError(`${tierPath}.${field}`, `${field} must not be blank`));
+            }
+          }
+          const tierTextLength = (typeof tier.description === 'string' ? tier.description.length : 0)
+            + (typeof tier.rarityGuidance === 'string' ? tier.rarityGuidance.length : 0);
+          if (tierTextLength > ITEM_TIER_TEXT_LIMIT) {
+            errors.push(createError(tierPath, `description + rarityGuidance too long: ${tierTextLength} chars (max: ${ITEM_TIER_TEXT_LIMIT})`));
+          }
+          if (tier.generationAllowed !== undefined) checkBoolean(`${tierPath}.generationAllowed`, tier.generationAllowed);
+          const range = tier.valueRange;
+          if (range && typeof range === 'object') {
+            for (const bound of ['min', 'max']) {
+              if (!Number.isSafeInteger(range[bound]) || range[bound] < 0) {
+                errors.push(createError(`${tierPath}.valueRange.${bound}`, `Values must be nonnegative whole numbers, got ${JSON.stringify(range[bound])}`));
+              }
+            }
+            if (typeof range.min === 'number' && typeof range.max === 'number' && range.min > range.max) {
+              errors.push(createError(`${tierPath}.valueRange`, `min (${range.min}) is greater than max (${range.max})`));
+            }
+          }
+          // bonusPolicy is optional; every sub-field is optional
+          const policy = tier.bonusPolicy;
+          if (policy !== undefined) {
+            if (!policy || typeof policy !== 'object' || Array.isArray(policy)) {
+              errors.push(createError(`${tierPath}.bonusPolicy`, 'bonusPolicy must be an object'));
+            } else {
+              for (const field of ['initialMaximumPicks', 'refinedMaximumPicks']) {
+                if (policy[field] !== undefined && (!Number.isSafeInteger(policy[field]) || policy[field] < 0)) {
+                  errors.push(createError(`${tierPath}.bonusPolicy.${field}`, `${field} must be a whole number >= 0, got ${JSON.stringify(policy[field])}`));
+                }
+              }
+              if (policy.allowedBonuses !== undefined) {
+                if (!Array.isArray(policy.allowedBonuses)) {
+                  errors.push(createError(`${tierPath}.bonusPolicy.allowedBonuses`, 'allowedBonuses must be an array'));
+                } else if (policy.allowedBonuses.length > ITEM_TIER_ALLOWED_BONUSES_MAX) {
+                  errors.push(createError(`${tierPath}.bonusPolicy.allowedBonuses`, `Too many entries: ${policy.allowedBonuses.length} (max: ${ITEM_TIER_ALLOWED_BONUSES_MAX})`));
+                }
+              }
+              for (const field of Object.keys(policy)) {
+                if (!['initialMaximumPicks', 'refinedMaximumPicks', 'allowedBonuses'].includes(field)) {
+                  errors.push(createError(`${tierPath}.bonusPolicy.${field}`, `Unknown field "${field}" - not in schema`));
+                }
+              }
+            }
+          }
+          for (const field of Object.keys(tier)) {
+            if (!['displayName', 'color', 'description', 'rarityGuidance', 'generationAllowed', 'valueRange', 'bonusPolicy'].includes(field)) {
+              errors.push(createError(`${tierPath}.${field}`, `Unknown field "${field}" - not in schema`));
+            }
+          }
+        }
+      }
+    }
 
     // Validate itemSlots structure
     if (is.itemSlots && Array.isArray(is.itemSlots)) {
@@ -2899,19 +3388,16 @@ function validateProgressionSettings(config, errors) {
     errors.push(createError('progressionSettings.extraRequiredXPPerCharacterLevel', `Must be a non-negative whole number (>= 0), got ${JSON.stringify(extraXP)}`));
   }
 
-  // levelUpTraitPool - each entry must reference an existing trait (exact key match first, then name match)
+  // levelUpTraitPool - each entry must hold an existing trait's entity id
   if (ps.levelUpTraitPool !== undefined) {
     if (!Array.isArray(ps.levelUpTraitPool)) {
       errors.push(createError('progressionSettings.levelUpTraitPool', `Expected array, got ${typeof ps.levelUpTraitPool}`));
     } else {
       const traitKeys = config.traits ? new Set(Object.keys(config.traits)) : new Set();
-      const traitNames = config.traits
-        ? new Set(Object.values(config.traits).map((t) => t?.name).filter((n) => typeof n === 'string'))
-        : new Set();
       ps.levelUpTraitPool.forEach((traitRef, idx) => {
         if (typeof traitRef !== 'string') {
           errors.push(createError(`progressionSettings.levelUpTraitPool[${idx}]`, `Expected string, got ${typeof traitRef}`));
-        } else if (!traitKeys.has(traitRef) && !traitNames.has(traitRef)) {
+        } else if (!traitKeys.has(traitRef)) {
           errors.push(createError(`progressionSettings.levelUpTraitPool[${idx}]`, `References non-existent trait: ${traitRef}`));
         }
       });
@@ -2961,30 +3447,32 @@ function validateUnknownFields(config, errors) {
       'name', 'properName', 'type', 'currentLocation', 'currentArea', 'gender', 'faction',
       'basicInfo', 'hiddenInfo', 'visualDescription', 'personality',
       'abilities', 'level', 'hpMax', 'hpCurrent', 'healthMultiplier', 'tier', 'vulnerabilities',
-      'resistances', 'immunities', 'known', 'detailType', 'voiceTag', 'embedding',
+      'resistances', 'immunities', 'initialKnown', 'detailType', 'voiceTag', 'embedding',
       'embeddingId', 'portraitUrl', 'portraitFocusX', 'portraitFocusY', 'portraitZoom',
-      'worldVoiceId', 'relationship', 'successBonus', 'damageModifier', 'damageReductionModifier',
+      'worldVoiceId', 'initialRelationship', 'successBonus', 'damageModifier', 'damageReductionModifier', 'portraits',
       'cutoutUrl', 'cutoutSourceUrl',
+      // Legacy key: the NPC check reports it with a rename hint instead of a generic unknown-field error
+      'relationship',
     ]),
     locations: new Set([
       'name', 'basicInfo', 'x', 'y', 'radius', 'region', 'complexityType',
       'detailType', 'areas', 'factions', 'hiddenInfo', 'visualTags', 'images',
-      'embeddingId', 'known', 'npcLevelRange',
+      'embeddingId', 'initialKnown', 'hidden', 'npcLevelRange',
     ]),
     regions: new Set([
-      'name', 'basicInfo', 'x', 'y', 'realm', 'factions', 'hiddenInfo', 'known', 'npcLevelRange', 'images',
+      'name', 'basicInfo', 'x', 'y', 'realm', 'factions', 'hiddenInfo', 'initialKnown', 'npcLevelRange', 'images',
       // Engine-materialized field present in stored drafts a pull brings down
       'embeddingId',
     ]),
     realms: new Set([
-      'name', 'basicInfo', 'known', 'embeddingId',
+      'name', 'basicInfo', 'initialKnown', 'embeddingId',
     ]),
     factions: new Set([
-      'name', 'basicInfo', 'factionType', 'hiddenInfo', 'embeddingId', 'known',
+      'name', 'basicInfo', 'factionType', 'hiddenInfo', 'embeddingId', 'initialKnown',
     ]),
     itemTypes: new Set([
       'name', 'category', 'description', 'bonuses', 'slot', 'mediaContent',
-      'imageUrl', 'imageFocusX', 'imageFocusY', 'imageZoom',
+      'imageUrl', 'imageFocusX', 'imageFocusY', 'imageZoom', 'tier', 'estimatedValue',
     ]),
     abilities: new Set([
       'name', 'description', 'requirements', 'bonus', 'cooldown', 'lastUsedTick',
@@ -3015,9 +3503,9 @@ function validateUnknownFields(config, errors) {
       'questGenerationGuidance', 'allowPlayerInput',
     ]),
     worldLore: new Set([
-      'text', 'embeddingId',
+      'name', 'text', 'embeddingId',
     ]),
-    triggers: new Set([
+    triggerDefinitions: new Set([
       'name', 'conditions', 'effects', 'recurring', 'script', 'embeddingId', 'scope', 'phase',
     ]),
     questTriggers: new Set([
@@ -3050,9 +3538,13 @@ function validateUnknownFields(config, errors) {
     ]),
     itemSettings: new Set([
       'currencyName', 'startingItems', 'itemCategories', 'itemSlots',
+      'tierGenerationEnabled', 'imageGenerationEnabled', 'tiers',
     ]),
     combatSettings: new Set([
-      'baseCombatXP', 'minCombatXP', 'abilityCooldown', 'abilityBonus',
+      'tierXPRewards', 'abilityCooldown', 'abilityBonus',
+      'abilityTiers', 'defaultTierId', 'abilityLearningInterval',
+      // Retired by the engine; listed so only the retirement error (with its fix) reports them
+      'minCombatXP', 'baseCombatXP',
       'npcDailyHealingAmount', 'damageTypes', 'damageTypePresentation',
     ]),
     otherSettings: new Set([
@@ -3081,7 +3573,12 @@ function validateUnknownFields(config, errors) {
     for (const [entityKey, entity] of Object.entries(data)) {
       if (!entity || typeof entity !== 'object') continue;
       for (const field of Object.keys(entity)) {
-        if (!knownFields.has(field)) {
+        if (field === 'known' && knownFields.has('initialKnown')) {
+          errors.push(createError(
+            `${section}.${entityKey}.known`,
+            `"known" was renamed to "initialKnown" by the engine; the engine ignores "known". Rename it`
+          ));
+        } else if (!knownFields.has(field)) {
           errors.push(createError(
             `${section}.${entityKey}.${field}`,
             `Unknown field "${field}" - not in schema. Remove it or check for typos`
@@ -3113,7 +3610,7 @@ function validateUnknownFields(config, errors) {
     // Ability requirements
     abilityRequirement: new Set(['type', 'variable', 'amount']),
     // Item bonuses
-    itemBonus: new Set(['type', 'variable', 'value']),
+    itemBonus: new Set(['type', 'variable', 'value', 'pickCount']),
     // Trait modifiers
     traitAttribute: new Set(['attribute', 'modifier']),
     traitSkill: new Set(['skill', 'modifier']),
@@ -3128,9 +3625,9 @@ function validateUnknownFields(config, errors) {
     // Skill XP rewards
     skillXPRewards: new Set(['small', 'medium', 'large', 'huge']),
     // Trigger conditions (union of all condition types)
-    triggerCondition: new Set(['type', 'operator', 'value', 'query', 'embeddingId', 'resource', 'entity', 'key', 'questId', 'eventId', 'npc', 'skill']),
+    triggerCondition: new Set(['type', 'operator', 'value', 'query', 'embeddingId', 'resource', 'entity', 'key', 'questId', 'eventId', 'npc', 'skill', 'item']),
     // Trigger effects (union of all effect types)
-    triggerEffect: new Set(['type', 'operator', 'value', 'instruction', 'questId', 'resource', 'entity', 'key', 'objectiveId', 'text', 'source', 'eventId', 'target', 'npc', 'trackId', 'endScope', 'othersOutcome', 'skill', 'attribute', 'operation', 'location', 'area']),
+    triggerEffect: new Set(['type', 'operator', 'value', 'instruction', 'questId', 'resource', 'entity', 'key', 'objectiveId', 'text', 'source', 'eventId', 'target', 'npc', 'trackId', 'endScope', 'othersOutcome', 'skill', 'attribute', 'operation', 'location', 'area', 'item', 'quantity', 'x', 'y', 'region']),
     // Attribute stat modifier entries
     attrStatModifier: new Set(['variable', 'amount']),
     // Game mode entries
@@ -3256,11 +3753,12 @@ function validateUnknownFields(config, errors) {
 
   // Premade characters
   if (Array.isArray(config.premadeCharacters)) {
-    config.premadeCharacters.forEach((pc, i) => {
-      if (!pc || typeof pc !== 'object') return;
-      checkNested(`premadeCharacters[${i}]`, pc, KNOWN_NESTED.premadeCharacter);
-      checkPortraitCrop(`premadeCharacters[${i}]`, pc);
-    });
+    errors.push(createError('premadeCharacters', 'premadeCharacters is an object keyed by entity id, not an array'));
+  }
+  for (const [i, pc] of premadeEntries(config)) {
+    if (!pc || typeof pc !== 'object') continue;
+    checkNested(`premadeCharacters.${i}`, pc, KNOWN_NESTED.premadeCharacter);
+    checkPortraitCrop(`premadeCharacters.${i}`, pc);
   }
 
   // World voices: sanitized by the engine (truncate/clamp/drop), so limit overruns are warnings
@@ -3384,8 +3882,8 @@ function validateUnknownFields(config, errors) {
     }
   }
 
-  // Trigger conditions and effects (triggers and questTriggers share the schema)
-  for (const section of ['triggers', 'questTriggers']) {
+  // Trigger conditions and effects (triggerDefinitions and questTriggers share the schema)
+  for (const section of ['triggerDefinitions', 'questTriggers']) {
     if (!config[section] || typeof config[section] !== 'object') continue;
     for (const [trigKey, trig] of Object.entries(config[section])) {
       if (!trig || typeof trig !== 'object') continue;
@@ -3433,10 +3931,13 @@ function validateUnknownFields(config, errors) {
 
   // Attribute stat modifier entries
   if (config.attributeSettings?.attributeStatModifiers) {
-    for (const [attrKey, mod] of Object.entries(config.attributeSettings.attributeStatModifiers)) {
-      if (mod && typeof mod === 'object') {
-        checkNested(`attributeSettings.attributeStatModifiers.${attrKey}`, mod, KNOWN_NESTED.attrStatModifier);
-      }
+    for (const [attrKey, mods] of Object.entries(config.attributeSettings.attributeStatModifiers)) {
+      if (!Array.isArray(mods)) continue; // shape errors are reported by the attributeSettings check
+      mods.forEach((mod, i) => {
+        if (mod && typeof mod === 'object' && !Array.isArray(mod)) {
+          checkNested(`attributeSettings.attributeStatModifiers.${attrKey}[${i}]`, mod, KNOWN_NESTED.attrStatModifier);
+        }
+      });
     }
   }
 
@@ -3523,41 +4024,49 @@ function validateUnknownFields(config, errors) {
   }
 }
 
-function validateNameKeyMatch(config, errors) {
-  // Sections where the object key should exactly match the "name" field
-  const sectionsToCheck = [
-    'abilities',
-    'itemTypes',
-    'locations',
-    'regions',
-    'realms',
-    'factions',
-    'npcs',
-    'npcTypes',
-    'skills',
-    'traits',
-    'storyStarts',
-    'triggers',
-    'questTriggers',
-    'quests',
-    'traitCategories',
-    'resourceSettings',
-    'gameModes',
-  ];
-
-  for (const section of sectionsToCheck) {
-    if (!config[section] || typeof config[section] !== 'object') continue;
-
-    for (const [key, entity] of Object.entries(config[section])) {
-      if (entity && typeof entity === 'object' && entity.name) {
-        if (key !== entity.name) {
-          errors.push(createError(
-            `${section}.${key}`,
-            `Key "${key}" does not match name "${entity.name}"`
-          ));
+// Tabs are keyed by Voyage entity id; the record's display name lives in `name`.
+// A new record needs a fresh 8-character id (node .claude/scripts/new-id.js);
+// ids that equal a name are legacy ids, valid only because Voyage already has
+// them (the last-sync snapshot in .creator-api.json lists every existing id).
+function validateEntityKeys(config, errors) {
+  const known = loadKnownEntityIds();
+  const checkKey = (path, key, rec) => {
+    if (!known || known.has(key)) return;
+    if (!NEW_ENTITY_ID.test(key)) {
+      errors.push(createError(path, `New record ${refLabel(rec, key)} needs an 8-character entity id from [A-Za-z0-9_-] as its key; get one with node .claude/scripts/new-id.js`));
+    } else if (typeof rec?.name === 'string' && rec.name === key) {
+      errors.push(createError(path, `New record's key equals its name "${key}"; get an id with node .claude/scripts/new-id.js`));
+    }
+  };
+  const dupNames = (path, entries, what) => {
+    const seen = new Map();
+    for (const [id, rec] of entries) {
+      const name = typeof rec?.name === 'string' ? rec.name.trim().toLowerCase() : '';
+      if (!name) continue;
+      if (seen.has(name)) {
+        errors.push(createError(path, `Two ${what} share the name "${rec.name}": ${seen.get(name)} and ${id}; references use ids, but a shared name confuses the narrator and creators`, 'warning'));
+      } else seen.set(name, id);
+    }
+  };
+  for (const section of ENTITY_SECTIONS) {
+    const root = config[section];
+    if (!root || typeof root !== 'object' || Array.isArray(root)) continue;
+    for (const [key, rec] of Object.entries(root)) {
+      checkKey(`${section}.${key}`, key, rec);
+      if (NAMED_SECTIONS.has(section) && (typeof rec?.name !== 'string' || rec.name.trim() === '')) {
+        errors.push(createError(`${section}.${key}.name`, 'Missing required field: name (the display name; the key is the entity id)'));
+      }
+      if (section === 'locations' && rec?.areas && typeof rec.areas === 'object' && !Array.isArray(rec.areas)) {
+        for (const [aid, area] of Object.entries(rec.areas)) {
+          checkKey(`${section}.${key}.areas.${aid}`, aid, area);
+          if (typeof area?.name !== 'string' || area.name.trim() === '') {
+            errors.push(createError(`${section}.${key}.areas.${aid}.name`, 'Missing required field: name (the area\'s display name; the key is the entity id)'));
+          }
         }
+        dupNames(`${section}.${key}.areas`, Object.entries(rec.areas), `areas in ${refLabel(rec, key)}`);
       }
     }
+    dupNames(section, Object.entries(root), section);
   }
 }
 
@@ -3741,7 +4250,7 @@ const ENGINE_OWNED_AI_KEYS = {
   generateConversationStarters: ['Output Contract'],
   generateDialogue: ['Task and Output Contract', 'Character Consistency', 'Knowledge Boundaries', 'Player Action Tag', 'End Conversation Tag'],
   generateNpcChatSummary: ['Output Contract'],
-  generateNPCIntents: ['context_precedence', 'combat_tactics', 'intent_types_utility', 'intent_types_combat', 'intent_types_other', 'targeting_rules', 'character_name_requirements'],
+  generateNPCIntents: ['context_precedence', 'intent_types_utility', 'intent_types_combat', 'intent_types_other', 'targeting_rules', 'character_name_requirements'],
   generateNewNPC: ['overview', 'naming_conventions', 'npc_type', 'tier_assignment', 'health_percent', 'gender', 'visual_description', 'visual_tags'],
   generateLocationDetails: ['location_detail_generator', 'terminology', 'location_archetype_information', 'location_instructions', 'hidden_info', 'areas', 'area_details'],
   generateRegionDetails: ['creator_instructions', 'archetype_information', 'terminology', 'names', 'basic_info', 'locations', 'surprising_elements', 'restrictions', 'style'],
@@ -3778,10 +4287,11 @@ function validate(config) {
 
   validateRequiredFields(config, errors); // wp-only: tab shape + editorial policy
   asMirror(() => validateReferenceIntegrity(config, errors));
-  // Quest authoring issues the engine reports differently (initialStatus is a legacy
-  // key it only flags as unknown; onCompleteEffects get reference checks only remotely)
+  // Authoring issues the engine reports differently (initialStatus and an NPC's relationship
+  // are legacy keys it only flags as unknown; onCompleteEffects get reference checks only remotely)
   for (const issue of errors) {
-    if (typeof issue.path === 'string' && (issue.path.includes('.initialStatus') || issue.path.includes('.onCompleteEffects'))) {
+    if (typeof issue.path === 'string' && (issue.path.includes('.initialStatus') || issue.path.includes('.onCompleteEffects')
+        || /^npcs\.[^.]+\.relationship$/.test(issue.path))) {
       issue.category = 'wp-only';
     }
   }
@@ -3797,12 +4307,13 @@ function validate(config) {
   asMirror(() => validateCharacterLimits(config, errors, warnings));
   asMirror(() => validateTypeChecks(config, errors));
   asMirror(() => validateProgressionSettings(config, errors));
-  asMirror(() => validateNameKeyMatch(config, errors));
+  validateEntityKeys(config, errors); // wp-only: entity id keys and display names
   asMirror(() => validateLocationRequiredFields(config, errors));
   asMirror(() => validateRealmRequiredFields(config, errors));
   asMirror(() => validateLocationCoordinates(config, errors));
   asMirror(() => validateUnknownFields(config, errors));
   validateAiInstructionKeys(config, errors); // wp-only: keys silently stripped on save
+  addIdHints(config, errors);
 
   // Checks tagged with severity 'warning' mirror engine sanitization (clamp/truncate/drop)
   // rather than rejection, so they must not fail validation.
@@ -3994,4 +4505,4 @@ if (require.main === module) {
 }
 
 // The creator-surface root lists double as the pull/push projection filter.
-module.exports = { REQUIRED_TOP_LEVEL, OPTIONAL_TOP_LEVEL, RESERVED_QUEST_PROGRESS_TRIGGER_PREFIX };
+module.exports = { REQUIRED_TOP_LEVEL, OPTIONAL_TOP_LEVEL, RENAMED_TOP_LEVEL, RESERVED_QUEST_PROGRESS_TRIGGER_PREFIX };

@@ -13,14 +13,14 @@ interface AttributeSettings {
   attributeBonusModifier: number              // ✅ Multiplier for attribute bonus to checks (balanced: 2.5)
   lowAttributeThreshold: number               // ✅ Below this grants weakness traits (balanced: 8)
   lowAttributeTraits: Record<string, string>  // ✅ Weakness descriptions per attribute (required; use {} for none)
-  attributeStatModifiers: Record<string, AttributeStatModifier>  // ✅ Keyed by attribute name (required; use {} for none)
+  attributeStatModifiers: Record<string, AttributeStatModifier[]>  // ✅ Keyed by attribute name (required; use {} for none). Each attribute maps to a list, so one attribute can boost several resources. ❌ A bare { variable, amount } object is rejected
   attributeDamageModifiers?: Record<string, number>  // ✅ Per-point % bonus to OUTGOING damage, keyed by attribute. e.g. { strength: 1 } = +1% damage per point of strength. Use positive values; negative values are ignored
   attributeDamageReductionModifiers?: Record<string, number> // ✅ Per-point % reduction to INCOMING damage, keyed by attribute. e.g. { dexterity: 1 } = -1% damage taken per point of dexterity. Use positive values; negative values are ignored
 }
 
 interface AttributeStatModifier {
-  variable: string                            // Resource name (e.g. 'health' or custom resource)
-  amount: number                              // Bonus per attribute point
+  variable: string                            // Resource (e.g. 'health' or a custom resource)
+  amount: number                              // Boost to that resource per attribute point
 }
 ```
 
@@ -82,10 +82,38 @@ interface ItemSettings {
   startingItems: StartingItem[]               // ✅ Items at character creation (balanced: [])
   itemCategories: string[]                    // ✅ Must include "Armor", "Consumable"
   itemSlots: ItemSlot[]                       // ✅ Must include 7 armor slots
+  tierGenerationEnabled?: boolean             // ✅ Whether generated items are assigned rarity tiers
+  imageGenerationEnabled?: boolean            // ✅ Whether item images are generated during play
+  tiers: Record<string, ItemTier>             // ✅ Required. 1-10 tiers keyed by stable id (1-48 lowercase letters, numbers, _ or -, starting with a letter). New worlds start with mundane, artisan, special, legendary
 }
 
+interface ItemTier {
+  displayName: string                         // ✅ Tier label shown to players. May be empty; non-empty names must be distinct
+  color: string                               // ✅ #RRGGBB hex, visually distinct per tier
+  description: string                         // ✅ Not blank. Generation guidance for items of this tier
+  rarityGuidance: string                      // ✅ Not blank. How common items of this tier are. description + rarityGuidance <= 2,000 chars
+  generationAllowed: boolean                  // ✅ Whether the AI may generate new items at this tier (new worlds: all but legendary)
+  valueRange: { min: number, max: number }    // ✅ Currency value band; nonnegative whole numbers, min <= max
+  bonusPolicy?: ItemTierBonusPolicy           // ✅ Optional
+}
+
+interface ItemTierBonusPolicy {
+  initialMaximumPicks?: number                // ✅ Max equipment bonus picks for a newly generated item (default 1; 2/3/4 for artisan/special/legendary)
+  refinedMaximumPicks?: number                // ✅ Nonnegative whole number, >= initialMaximumPicks. Opts the tier into refinement: a successful refinement improves one existing item and keeps its tier, existing effects and total quantity. Such a tier allows at most two picks of any one bonus type
+  allowedBonuses?: { type: 'attribute' | 'skill' | 'resource' | 'stat', variable: string, min?: number, max?: number }[]  // ✅ Up to 100 entries. When set, generated bonuses must come from this list. variable is an existing attribute name, a skill or resource ID, or damage/armor for stat. min/max are optional per-pick bounds, max >= min
+}
+
+// bonusPolicy limits only AI-generated items; authored items are not held to it. Explicit limits override the tier's prose. Zero bonuses is always valid
+
+// tierGenerationEnabled false: AI-created items get no tier and no estimatedValue
+// A tier confers no powers, bonuses or action success by itself; bonuses come only from the item's bonuses
+// Tier color shows on item names, artwork borders and inventory gain/loss messages; players can filter inventory by tier. Voyage refuses two colors that are too close (threshold undocumented)
+// Removing a tier: reassign every item that names it first, or the world is refused
+// ❌ A leftover itemSettings.itemTiers key is refused; tiers live only under itemSettings.tiers
+// Limits: itemSettings excluding tiers 5,000 compact-JSON chars; all tiers together 200,000
+
 interface StartingItem {
-  name: string                                // Item key from items.json
+  item: string                                // Item ID (the key in items.json)
   quantity: number                            // Number of items
 }
 
@@ -100,13 +128,28 @@ interface ItemSlot {
 
 ```typescript
 interface CombatSettings {
-  baseCombatXP: number                        // ✅ Base XP for combat victory (balanced: 200)
-  minCombatXP: number                         // ✅ Minimum XP from combat (balanced: 50)
+  tierXPRewards: Record<CombatXPTier, number> // ✅ Required. XP for defeating an NPC of each tier (engine defaults: trivial 10, weak 50, average 100, strong 150, elite 200, boss 400, mythic 1000)
   abilityCooldown: number                     // ✅ Cooldown given to AI-generated (learned) abilities, and the minimum turns between learning new ones. Does NOT affect predefined abilities (balanced: 0)
   abilityBonus: number                        // ✅ Default bonus given to AI-generated (learned) abilities. Does NOT scale predefined abilities, which use their own authored bonus (balanced: 10)
   npcDailyHealingAmount: number               // ✅ NPC healing per day (balanced: 999)
   damageTypes: string[]                       // ✅ Available damage types (world-specific). Use lowercase ASCII — matching against vulnerabilities/resistances/immunities is case-sensitive and unnormalized, so "Fire" ≠ "fire" and mismatches fail silently
   damageTypePresentation: Record<string, DamageTypePresentation>  // ✅ UI presentation per damage type, keyed by a damageTypes entry (required; use {} for none)
+}
+
+type CombatXPTier = 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'  // Matches NPC tier values
+
+// baseCombatXP and minCombatXP were retired in heroesVersion 37 (replaced by tierXPRewards); the engine ignores them
+
+// Optional learned-ability tiers (CombatSettings fields). Once abilityTiers or defaultTierId is set, both are required
+//   abilityTiers?: AbilityTier[]              // ✅ 1-10 tiers; a learned ability takes its tier's cooldown and bonus. Without tiers, abilityCooldown/abilityBonus apply
+//   defaultTierId?: string                    // ✅ id of the tier the AI uses when unsure
+//   abilityLearningInterval?: number          // ✅ How often characters learn abilities, whole number of turns >= 0
+interface AbilityTier {
+  id: string                                  // ✅ Not blank, <= 128 chars, unique (case/space-insensitive)
+  name: string                                // ✅ Not blank, <= 120 chars, unique (case/space-insensitive)
+  bonus: number                               // ✅ Skill-check bonus, 0-25
+  cooldown: number                            // ✅ Whole number of turns >= 0
+  guidance?: string                           // ✅ <= 2,000 chars; what the AI weighs when placing a learned ability in this tier
 }
 
 interface DamageTypePresentation {
@@ -143,7 +186,7 @@ interface ProgressionSettings {
   traitPickEveryLevels: number                // ✅ Grant trait picks every N levels (balanced: 10)
   traitPicksPerGrant: number                  // ✅ Trait picks per grant (balanced: 1)
   locationDiscoveryXP: number                 // ✅ XP each party member gains on first entering an area (balanced: 10)
-  levelUpTraitPool: string[]                  // ✅ Trait names offered on level-up trait picks (balanced: [])
+  levelUpTraitPool: string[]                  // ✅ Trait IDs offered on level-up trait picks (balanced: [])
   milestoneTitles: MilestoneTitle[]           // ✅ Titles granted at exact levels (balanced: Initiate@1, Adept@10, Veteran@20, Expert@30, Master@40, Legend@50)
 }
 
@@ -202,7 +245,7 @@ Optional top-level field that pins which image-generation model renders the worl
 ## worldVoices
 
 ```typescript
-worldVoices?: Record<string, WorldVoice>  // ✅ Voice presets keyed by an id you choose; referenced by npcs[].worldVoiceId and premadeCharacters[].worldVoiceId
+worldVoices?: Record<string, WorldVoice>  // ✅ Voice presets keyed by entity ID; referenced by npcs[].worldVoiceId and premadeCharacters[].worldVoiceId
 
 interface WorldVoice {
   label: string                               // ✅ Display name shown to players (required). Use `label`, not `name`
@@ -505,5 +548,5 @@ Leveling stops at `maxCharacterLevel`.
 | `successLevelSettings.tiers[].name` | Named by `action-success-level` conditions in `tabs/triggers.json` |
 | `successLevelSettings.firstSuccessfulTierId` | A `tiers[].id` in the same section |
 | `attributeSettings.attributeNames` | Used in trait and skill attribute associations |
-| `progressionSettings.levelUpTraitPool` | Trait keys from `tabs/traits.json` (see the traits skill) |
+| `progressionSettings.levelUpTraitPool` | Trait IDs from `tabs/traits.json` (see the traits skill) |
 | `resourceSettings` keys | Used by ability and trait resource modifiers |

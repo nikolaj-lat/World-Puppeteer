@@ -666,11 +666,11 @@
     ]
   },
   "worldLore": {},
-  "triggers": {},
+  "triggerDefinitions": {},
   "questTriggers": {},
   "narrativeEvents": {},
   "storyStarts": {
-    "Start": {
+    "2pWyZc5E": {
       "name": "Start",
       "description": "",
       "storyStart": "",
@@ -707,7 +707,7 @@
   "skills": {},
   "traits": {},
   "traitCategories": {},
-  "premadeCharacters": [],
+  "premadeCharacters": {},
   "mods": [],
   "authorSeeds": {},
   "characterArchetypes": {},
@@ -768,11 +768,64 @@
       "Consumable"
     ],
     "itemSlots": [],
-    "startingItems": []
+    "startingItems": [],
+    "tiers": {
+      "mundane": {
+        "displayName": "Mundane",
+        "color": "#9E9E9E",
+        "description": "Everyday goods and plain gear with no special qualities.",
+        "rarityGuidance": "Common; found almost anywhere.",
+        "generationAllowed": true,
+        "valueRange": {
+          "min": 0,
+          "max": 50
+        }
+      },
+      "artisan": {
+        "displayName": "Artisan",
+        "color": "#4CAF50",
+        "description": "Well-made gear crafted with skill and care.",
+        "rarityGuidance": "Uncommon; sold by skilled makers or carried by capable people.",
+        "generationAllowed": true,
+        "valueRange": {
+          "min": 50,
+          "max": 250
+        }
+      },
+      "special": {
+        "displayName": "Special",
+        "color": "#2196F3",
+        "description": "Remarkable items with notable craftsmanship or unusual properties.",
+        "rarityGuidance": "Rare; found in dangerous places or held by important people.",
+        "generationAllowed": true,
+        "valueRange": {
+          "min": 250,
+          "max": 1000
+        }
+      },
+      "legendary": {
+        "displayName": "Legendary",
+        "color": "#FF9800",
+        "description": "Unique items of great renown and power.",
+        "rarityGuidance": "Exceptionally rare; usually one of a kind.",
+        "generationAllowed": false,
+        "valueRange": {
+          "min": 1000,
+          "max": 10000
+        }
+      }
+    }
   },
   "combatSettings": {
-    "minCombatXP": 50,
-    "baseCombatXP": 200,
+    "tierXPRewards": {
+      "trivial": 10,
+      "weak": 50,
+      "average": 100,
+      "strong": 150,
+      "elite": 200,
+      "boss": 400,
+      "mythic": 1000
+    },
     "abilityCooldown": 0,
     "abilityBonus": 10,
     "npcDailyHealingAmount": 999,
@@ -800,7 +853,8 @@
     "milestoneTitles": []
   },
   "characterCreationSettings": {
-    "customizationEnabled": true
+    "customizationEnabled": true,
+    "premadeCustomizationEnabled": true
   },
   "tipSettings": {
     "tips": [],

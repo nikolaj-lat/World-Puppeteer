@@ -56,7 +56,7 @@ aiInstructions: {
 | `generateDialogue` | `Style, Tone, and Length`, `custom` |
 | `generateConversationStarters` | `Conversation Starter Guidance`, `custom` |
 | `generateNpcChatSummary` | `Summary Guidance`, `custom` |
-| `generateNPCIntents` | `core_principles`, `when_to_generate`, `what_is_not_action`, `description_economy`, `summary_established_beats`, `action_format`, `story_driver`, `custom` |
+| `generateNPCIntents` | `core_principles`, `when_to_generate`, `what_is_not_action`, `description_economy`, `summary_established_beats`, `action_format`, `story_driver`, `combat_tactics`, `custom` |
 | `generateNewNPC` | `custom` |
 | `generateNPCDetails` | `character_creator_instructions`, `personality_archetype_information`, `style`, `cliche_avoidance`, `hidden_info`, `personality`, `faction_affiliation`, `abilities`, `basic_info`, `custom` |
 | `generateNPCUpdates` | `relationship_initialization`, `relationship_change_updates`, `party_management`, `custom` |
@@ -177,7 +177,7 @@ Applies NPC state changes after each turn: relationship shifts, party joins and 
 
 | Key | Purpose |
 |-----|---------|
-| `relationship_initialization` | How the AI picks an absolute starting relationship (-100 to 100) for an NPC whose definition omits `relationship`, inferred from background, personality, faction, history, and the current story. Authored `relationship` values stay exactly as written |
+| `relationship_initialization` | How the AI picks an absolute starting relationship (-100 to 100) for an NPC whose definition omits `initialRelationship`, inferred from background, personality, faction, history, and the current story. Authored `initialRelationship` values stay exactly as written |
 | `relationship_change_updates` | When and how far relationship values move in response to what happened |
 | `party_management` | When NPCs join, follow, or leave the party |
 | `custom` | World-specific additions |
@@ -196,7 +196,7 @@ Generates wilderness encounter options.
 
 ### generateNPCIntents
 
-Generates NPC intent decisions for what NPCs do on their turns.
+Generates NPC intent decisions for what NPCs do on their turns. `combat_tactics` is an editable section: how NPCs fight (using their abilities by name, fighting in character, varying tactics between turns, and whether they surrender, flee, bargain or cheat).
 
 ### generateNewNPC
 
@@ -260,7 +260,7 @@ interface GameMode {
 }
 ```
 
-`gameModes` is keyed by an id you choose (e.g. `"classic"`).
+`gameModes` is keyed by entity ID, like every entity section; a new mode takes a fresh ID from `node .claude/scripts/new-id.js`.
 
 **What a game mode does to narration:** when the player has a mode selected and that mode has `instructions`, those instructions are added to the narrator's prompt as an extra guidance block on top of the base narration and `narratorStyle`. Defining and selecting a mode therefore *adds* instructions that wouldn't otherwise be present.
 
@@ -273,13 +273,13 @@ interface GameMode {
 Example:
 ```json
 {
-  "classic": {
+  "[game mode ID]": {
     "name": "Classic Adventure",
     "description": "Balanced storytelling with action, exploration, and dialogue.",
     "instructions": "Balance combat, exploration, and character moments. Keep momentum toward the player's goals.",
     "difficulty": "medium"
   },
-  "roleplay": {
+  "[game mode ID]": {
     "name": "Pure Roleplay",
     "description": "Slow-burn, character-driven scenes with minimal combat.",
     "instructions": "Emphasize dialogue, relationships, and introspection. Let scenes breathe. Avoid forcing combat.",
@@ -315,7 +315,7 @@ Example:
 
 ## resourceSettings
 
-Character resources like health, mana, stamina. Keys must be lowercase.
+Character resources like health, mana, stamina. Keys are entity IDs: older resources keep their legacy lowercase IDs, and a new resource takes a fresh ID from `node .claude/scripts/new-id.js`. References to a resource (trait `resources`, requirements, `player-resource` effects) hold its ID.
 
 ```typescript
 resourceSettings: Record<string, Resource>

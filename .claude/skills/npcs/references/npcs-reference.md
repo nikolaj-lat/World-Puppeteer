@@ -6,13 +6,13 @@ Complete documentation for `tabs/npcs.json`.
 
 ```typescript
 interface NPC {
-  name: string                    // ✅ Display name, must match object key
-  type: string                    // ✅ Key from npc-types.json or ""
-  currentLocation: string         // ✅ Key from locations.json or "". Matching ignores casing and whitespace. Blank means off-stage until placed (e.g. by an npc-placement trigger effect)
-  currentArea: string             // ✅ Area within location or "". Blank means "somewhere in this location": the NPC can appear in any area there. Set an area only to pin the NPC to it
+  name: string                    // ✅ Display name; the record's key is its entity ID
+  type: string                    // ✅ NPC type ID from npc-types.json or ""
+  currentLocation: string         // ✅ Location ID from locations.json or "". Blank means off-stage until placed (e.g. by an npc-placement trigger effect)
+  currentArea: string             // ✅ Area ID within currentLocation or "". Blank means "somewhere in this location": the NPC can appear in any area there. Set an area only to pin the NPC to it
   gender?: string                 // ✅ "male", "female", or "non-binary"
-  faction?: string                // ✅ Key from factions.json
-  relationship?: number           // ✅ Starting attitude toward the player, -100..100; 0 is genuinely Neutral. Omit to let the AI initialize it on the NPC's first turn in the scene (see Relationship below)
+  faction?: string                // ✅ Faction ID from factions.json
+  initialRelationship?: number    // ✅ Starting attitude toward the player, -100..100; 0 is genuinely Neutral. Omit to let the AI initialize it on the NPC's first turn in the scene (see Relationship below). Renamed from `relationship` in V37
   basicInfo?: string              // ✅ Immediately available info
   hiddenInfo?: string             // ✅ Info revealed via interaction
   visualDescription?: string      // ✅ Used for portrait generation
@@ -32,7 +32,7 @@ interface NPC {
   damageModifier?: number         // ✅ Percent change to the NPC's outgoing damage: 0 (the default) unchanged, -100 removes it, 100 doubles it. Clamps to -100..10000 (see Combat Tuning below)
   damageReductionModifier?: number // ✅ Percent reduction to damage the NPC takes: 0 (the default) unchanged, 100 is true immunity. Clamps to 0..100 (see Combat Tuning below)
   activeBuffs?: ActiveBuff[]      // ❌ Runtime buffs the engine applies during play; an authored list is stripped on save (schema below)
-  known?: boolean                 // ✅ Whether NPC appears in player journal
+  initialKnown?: boolean                 // ✅ Whether NPC appears in player journal
   lastSeenLocation?: string       // ❌ Engine-tracked as the NPC moves; stripped on save. Shown in journal as "Last seen at..."
   lastSeenArea?: string           // ❌ Engine-tracked as the NPC moves; stripped on save. Shown in journal with lastSeenLocation
   currentCoordinates?: number[]   // ❌ Engine-set [x, y] for wilderness positioning; stripped on save
@@ -47,6 +47,7 @@ interface NPC {
   embedding?: number[]            // ❌ Server-derived; stripped on save
   embeddingId?: string            // ❌ Server-derived; stripped on save
   portraitUrl?: string            // ✅ .png portrait image URL
+  portraits?: Record<string, string> // ✅ Optional named portraits: portrait name -> image (an https URL or a Voyage image path such as `npc_portraits/<file>.webp`). Keys are free-form; none is required. An npc-portrait trigger effect switches the NPC to one by giving its key as the value
   needsDetailGeneration?: boolean // ❌ Engine flag for pending detail generation; stripped on save
   deathXPAwarded?: boolean        // ❌ Engine bookkeeping for XP already granted on death; stripped on save
   properName?: string             // ⚠️ The NPC's true name. Defaults to name if omitted. Set it (different from name) for a hidden-identity NPC: name is the current display name, properName is revealed later. The identity counts as revealed once the two match, and a reveal flips name to properName
@@ -167,7 +168,7 @@ Percent reduction to damage the NPC takes: 0 unchanged, 100 is true immunity. It
 
 ## Relationship
 
-`relationship` is the NPC's attitude toward the player, from -100 to 100, mapped to named stages by the world's `relationshipStages`. An authored value is preserved exactly, including 0: authoring `relationship: 0` means genuinely Neutral. Values outside -100..100 are an authoring error. Prompts that carry the relationship show the current stage name together with the world's full ladder of stage names from worst to best, so a custom stage name such as "Stranger" is understood in context.
+`initialRelationship` sets where the NPC's attitude toward the player starts, from -100 to 100, mapped to named stages by the world's `relationshipStages`. The engine tracks the live score separately as it moves during play, so this field only ever sets the starting point. An authored value is preserved exactly, including 0: authoring `initialRelationship: 0` means genuinely Neutral. Values outside -100..100 are an authoring error. V37 renamed this field from `relationship`; a leftover `relationship` key is unknown and ignored. Prompts that carry the relationship show the current stage name together with the world's full ladder of stage names from worst to best, so a custom stage name such as "Stranger" is understood in context.
 
 When the field is omitted, the NPC starts with a pending relationship, and the AI initializes it on the first turn the NPC is in the scene. The AI picks an absolute score (not a delta) inferred from `basicInfo`, `hiddenInfo`, `personality`, `faction`, and the story so far, so the rest of the NPC record indirectly sets the starting attitude. A creator-editable AI-instruction section guides this initialization (see the ai-instructions skill).
 
@@ -181,13 +182,13 @@ A blank or omitted `currentArea` means "somewhere in this location": the NPC can
 
 ## Naming
 
-Avoid giving an NPC (key, `name`, or `properName`) any of these names: `allSceneNPCs`, `anySceneNPC`, `allPartyNPCs`, `anyPartyNPC`. They are reserved trigger selector tokens; an NPC answering to one takes over that token, and the selector becomes unusable in that world.
+Avoid giving an NPC (`name` or `properName`) any of these names: `allSceneNPCs`, `anySceneNPC`, `allPartyNPCs`, `anyPartyNPC`. They are reserved trigger selector tokens; an NPC answering to one takes over that token, and the selector becomes unusable in that world.
 
-Name resolution works the same across the engine: record keys and display names match interchangeably, case-insensitively, and a `name` match on any NPC beats a `properName` match. Display names are not unique, so an effect naming a shared display name reaches every NPC with that name: keep names unique when you need precise targeting.
+References to an NPC (trigger `npc` fields, story start party NPCs, `replacesNpc`) hold its entity ID, the key in `tabs/npcs.json`. Display names are not unique; an ID always reaches exactly one NPC.
 
 ## NPC Chat
 
-Players can tap an NPC to talk to it directly. The chat reads the NPC's `basicInfo` (description), `personality` (voice and tone), `hiddenInfo` (the NPC knows this about itself and can let it slip), `faction`, `relationship` (as the attitude stage), status and HP, plus the world background and relevant world lore. Other NPCs present in the scene are seen only by name and `basicInfo`.
+Players can tap an NPC to talk to it directly. The chat reads the NPC's `basicInfo` (description), `personality` (voice and tone), `hiddenInfo` (the NPC knows this about itself and can let it slip), `faction`, the current relationship score (as the attitude stage), status and HP, plus the world background and relevant world lore. Other NPCs present in the scene are seen only by name and `basicInfo`.
 
 Chat is available outside combat and only with living NPCs. When a conversation ends, it is summarized into the story. Creator-editable AI-instruction sections exist for dialogue style, conversation starters, and the conversation summary (see the ai-instructions skill).
 
@@ -206,14 +207,14 @@ NPC state is readable and writable from world triggers: the npc-health, npc-heal
 
 Only runs when `detailType: 'basic'` and `needsDetailGeneration: 'true'`
 
-Reads `basicInfo` and generates: personality, hiddenInfo, faction, abilities, detailType, known, portraitUrl. Sets `needsDetailGeneration` to false when complete.
+Reads `basicInfo` and generates: personality, hiddenInfo, faction, abilities, detailType, initialKnown, portraitUrl. Sets `needsDetailGeneration` to false when complete.
 
 ## Cross-References
 
 | Field | References |
 |-------|------------|
-| `type` | `tabs/npc-types.json` |
-| `currentLocation`, `currentArea` | `tabs/locations.json` |
-| `faction` | `tabs/factions.json` |
+| `type` | NPC type ID in `tabs/npc-types.json` |
+| `currentLocation`, `currentArea` | Location ID and area ID in `tabs/locations.json` |
+| `faction` | Faction ID in `tabs/factions.json` |
 | `vulnerabilities`, `resistances`, `immunities` | `combatSettings.damageTypes` in `tabs/settings.json`|
 | `worldVoiceId` | `worldVoices` keys in `tabs/settings.json` |

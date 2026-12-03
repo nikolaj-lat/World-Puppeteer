@@ -13,7 +13,7 @@ Edit `tabs/quests.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `questSource` | Where the quest originates (NPC name, location, object) |
 | `questStatement` | One-sentence description of the situation |
 | `mainObjective` | What the player must accomplish (shown in quest log) |
@@ -120,13 +120,13 @@ The AI quest generator avoids duplicating `planned` and `available` quests. To r
 }
 ```
 
-`startingQuests` entries resolve by quest file id or unique name. Hidden quests are promoted to `available` at start; quests already accepted are skipped.
+`startingQuests` entries hold quest entity IDs. Hidden quests are promoted to `available` at start; quests already accepted are skipped.
 
 Note: `firstQuest` is a separate freeform text field for AI quest generation - it doesn't reference predefined quests. See the story-starts skill for details.
 
 **Via Trigger** (for unlockable quests):
 ```json
-"triggers": {
+"triggerDefinitions": {
   "unlock-quest": {
     "conditions": [{ "type": "story", "query": "Player speaks to the king" }],
     "effects": [{ "type": "quest-init", "operator": "set", "value": "rescue-princess" }]
@@ -195,6 +195,13 @@ type SpatialRelationship =
   | 'distantNewLocation'
   | 'existingLocationNewAreas'
 ```
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
+- Objective keys are entity IDs too: a new objective takes a fresh ID as its key, and its `id` field equals that key. Never change an existing objective's key.
 
 ## Reference
 

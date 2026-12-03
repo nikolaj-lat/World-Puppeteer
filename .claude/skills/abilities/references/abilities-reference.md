@@ -6,7 +6,7 @@ Complete documentation for `tabs/abilities.json`.
 
 ```typescript
 interface AbilityDefinition {
-  name: string                       // ✅ Display name, must match object key
+  name: string                       // ✅ Display name; the record's key is its entity ID
   description: string                // ✅ What the ability does
   requirements: AbilityRequirement[] // ✅ Prerequisites to unlock
   bonus: number                      // ✅ Power bonus when used in actions

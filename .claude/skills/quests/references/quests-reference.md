@@ -8,7 +8,7 @@ Complete documentation for `tabs/quests.json`.
 type QuestDefinition = BasicQuestDefinition | DetailedQuestDefinition
 
 interface QuestBaseDefinition {
-  name: string                    // ✅ Quest display name, must match object key
+  name: string                    // ✅ Quest display name; the record's key is its entity ID
   questSource: string             // ✅ Where quest originates (NPC, location, etc.)
   questStatement: string          // ✅ One-sentence quest description
   mainObjective: string           // ✅ Primary goal text shown in quest log
@@ -124,6 +124,7 @@ interface Quest {
   // === ARC FIELDS (engine-set on generated quests; stripped from authored files) ===
   arcId?: string                  // ❌ Engine-set link to the quest's arc (generated quests only); stripped on save
   arcEscalationAtCreation?: number  // ❌ Engine snapshot of arc escalation at quest creation; stripped on save
+  // Arc records live in the `arcs` root of tabs/quests.json, keyed by entity ID; each also carries `id` equal to its key
 
   // === RUNTIME STATE (set during gameplay) ===
   questType?: 'acquire' | 'rescue' | 'combat' | 'assassination' | 'social' | 'investigate'  // Quest category (never read by engine)
@@ -157,7 +158,7 @@ type SpatialRelationship =
 
 **`contentOrigin`** is a pure label shown on the quest card ("Authored Quest" vs "Generated Quest"). It gates no engine behavior and is always stamped by the engine: quests defined in the world config get `'authored'`, quests the engine generates during play get `'generated'`.
 
-**`definitionKey`** is stamped by the engine on runtime quests to link them back to the authored quest file entry. The quest FILE ID (the record key in `tabs/quests.json`) is the stable reference to author: `quest-init` / `quest-plan` / `quest-accept` effect values, `questId` fields on `quest-*` effects and the `quest-status` condition, and `storyStarts.startingQuests` all resolve by runtime id first, then file id, then unique display name.
+**`definitionKey`** is stamped by the engine on runtime quests to link them back to the authored quest file entry. The quest's entity ID (its key in `tabs/quests.json`) is the reference to author: `quest-init` / `quest-plan` / `quest-accept` effect values, `questId` fields on `quest-*` effects and the `quest-status` condition, and `storyStarts.startingQuests` all hold it.
 
 ## Quest Lifecycle
 
@@ -325,14 +326,14 @@ Quests start as `hidden` unless their authored `status` says otherwise (see Star
 }
 ```
 
-`startingQuests` entries resolve by quest file id or unique name. At story start, hidden quests listed here are promoted to `available`; quests already accepted (for example via an authored `status: 'accepted'`) are skipped.
+`startingQuests` entries hold quest entity IDs. At story start, hidden quests listed here are promoted to `available`; quests already accepted (for example via an authored `status: 'accepted'`) are skipped.
 
 Note: `firstQuest` is a separate freeform text field for AI quest generation - it doesn't reference predefined quests.
 
 **Via Trigger Effect:**
 ```json
 {
-  "triggers": {
+  "triggerDefinitions": {
     "unlock-quest": {
       "conditions": [{ "type": "story", "query": "Player speaks to the king" }],
       "effects": [{ "type": "quest-init", "operator": "set", "value": "rescue-princess" }]
@@ -347,9 +348,9 @@ Triggers can manipulate quests through these effects (full semantics in the trig
 
 | Effect | Parameters | What it does |
 |--------|------------|--------------|
-| `quest-plan` | `operator: 'set'`, `value` (quest file id) | Moves a `hidden` quest to `planned`, reserving its storyline against duplicate AI generation |
-| `quest-init` | `operator: 'set'`, `value` (quest file id) | Moves a `hidden` or `planned` quest to `available` (puts it on offer) |
-| `quest-accept` | `operator: 'set'`, `value` (quest file id) | Accepts a `hidden`, `planned`, or `available` predefined quest outright |
+| `quest-plan` | `operator: 'set'`, `value` (quest ID) | Moves a `hidden` quest to `planned`, reserving its storyline against duplicate AI generation |
+| `quest-init` | `operator: 'set'`, `value` (quest ID) | Moves a `hidden` or `planned` quest to `available` (puts it on offer) |
+| `quest-accept` | `operator: 'set'`, `value` (quest ID) | Accepts a `hidden`, `planned`, or `available` predefined quest outright |
 | `quest-objective-reveal` | `questId`, `objectiveId` | Sets the objective `active`, makes it the quest's active objective, sets the quest's next step to its text |
 | `quest-objective-complete` | `questId`, `objectiveId` | Marks the objective `completed`, advances the next step to the next active objective (or clears it) |
 | `quest-next-step-set` | `questId`, `text`, `source` | Sets the quest's next step directly |
@@ -360,7 +361,7 @@ Triggers can manipulate quests through these effects (full semantics in the trig
 
 The `quest-status` condition (`questId`, `operator`, `value`) compares against the quest's status (`hidden`, `planned`, `available`, `expired`, `accepted`, `completed`, `abandoned`, `rejected`).
 
-Quest references (`quest-plan` / `quest-init` / `quest-accept` values, `questId` fields on `quest-*` effects and the `quest-status` condition, and `startingQuests` entries) resolve by runtime quest id first, then quest file id, then unique display name. The quest file id is the stable reference to author.
+Quest references (`quest-plan` / `quest-init` / `quest-accept` values, `questId` fields on `quest-*` effects and the `quest-status` condition, and `startingQuests` entries) hold the quest's entity ID, its key in `tabs/quests.json`.
 
 ## Interaction with Narrative Events
 
@@ -382,7 +383,7 @@ While a narrative event is active, generated-quest creation is fully suppressed 
 |-------|------------|
 | `questLocation` | `tabs/locations.json` |
 | `completionCondition.eventId` | Keys in the `narrativeEvents` world section (see the narrative-events skill) |
-| `startingQuests` | Quest file ids or unique names in `tabs/quests.json` (from story-starts.json) |
+| `startingQuests` | Quest IDs in `tabs/quests.json` (from story-starts.json) |
 | `firstQuest` | Freeform text instruction (NOT a quest key) |
 | Quest keys | Referenced by trigger effects `quest-plan`, `quest-init`, `quest-accept`, `quest-objective-reveal`, `quest-objective-complete`, `quest-next-step-set`, `quest-next-step-clear`, `quest-complete` and condition `quest-status` (see the triggers skill) |
 | `onCompleteEffects[]` fields | Same references as trigger effects — see the triggers reference Cross-References table |

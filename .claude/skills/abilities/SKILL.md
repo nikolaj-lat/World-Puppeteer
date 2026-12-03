@@ -13,7 +13,7 @@ Edit `tabs/abilities.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `description` | 2-3 sentences covering what the ability does and adding character flavor |
 | `requirements` | At least one requirement to unlock the ability |
 | `bonus` | Equal to the skill level required to unlock it |
@@ -36,7 +36,7 @@ Omit these fields (auto-set at runtime):
 Array of prerequisite checks. All must be met to unlock the ability.
 
 ```typescript
-{ type: 'skill', variable: 'skill name', amount: 3 }      // Skill level >= 3
+{ type: 'skill', variable: 'skill ID', amount: 3 }      // Skill level >= 3
 { type: 'attribute', variable: 'strength', amount: 14 }   // Attribute value >= 14
 { type: 'characterLevel', amount: 5 }                     // Character level >= 5 (no variable)
 { type: 'resource', variable: 'mana', amount: 50 }        // Resource max >= 50
@@ -82,6 +82,12 @@ type AbilityRequirement =
   | { type: 'resource' | 'attribute' | 'skill' | 'trait'; variable: string; amount: number }
   | { type: 'characterLevel'; amount: number }
 ```
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

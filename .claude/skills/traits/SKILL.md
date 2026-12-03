@@ -17,7 +17,7 @@ Traits must be organized into categories in `tabs/traits.json` under `traitCateg
 |-------|-------------|
 | `name` | Display name for the category |
 | `maxSelections` | How many traits player can pick. 0 means none can be picked — don't use it. Applies to the whole category, subcategories included |
-| `traits` | Array of trait keys in this category |
+| `traits` | Array of trait IDs in this category |
 | `description` | Optional player-facing text explaining what the category represents |
 | `subcategories` | Optional groups within the category: `{ name, traits, description? }`. In character creation, subcategory traits are listed first, then the ungrouped root `traits` |
 
@@ -33,17 +33,17 @@ Category selection at character creation ignores `requirements` (level-up picks 
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `description` | What the trait is — shown to players at character creation (full paragraph) |
 | `traitNarrativeEffects` | The narrator's reference for portraying the trait. Usually the same as `description`; elaborate further or add hidden aspects the player shouldn't see |
 | `attributes` | Array of attribute modifiers (can be empty `[]`) |
 | `skills` | Array of skill modifiers (can be empty `[]`) |
 | `resources` | Array of resource modifiers (can be empty `[]`) |
 | `startingItems` | Array of items granted (can be empty `[]`) |
-| `abilities` | Array of ability names granted (can be empty `[]`) |
+| `abilities` | Array of ability IDs granted (can be empty `[]`) |
 | `requirements` | Array of requirement objects (can be empty `[]`). Only gates level-up trait picks — ignored at character creation |
-| `unlockedBy` | Prerequisites (OR logic): trait keys or story start ids. Affects level-up picks and character creation (see Trait Dependencies) |
-| `excludedBy` | Conflicts: trait keys or story start ids. Affects level-up picks and character creation (see Trait Dependencies) |
+| `unlockedBy` | Prerequisites (OR logic): trait IDs or story start IDs. Affects level-up picks and character creation (see Trait Dependencies) |
+| `excludedBy` | Conflicts: trait IDs or story start IDs. Affects level-up picks and character creation (see Trait Dependencies) |
 
 ## description and traitNarrativeEffects
 
@@ -76,7 +76,7 @@ Traits can be offered as level-up rewards via `progressionSettings.levelUpTraitP
 
 ## Trait Dependencies (unlockedBy and excludedBy)
 
-Both fields list trait keys or story start ids: a trait can require, or be blocked by, other traits or specific story starts. At character creation, categories are evaluated in `traitCategories` order after the story start is chosen. A story start dependency always takes effect; a trait dependency only constrains choices in categories after the referenced trait's own category. A dependency that is neither an earlier-category trait nor a story start leaves the trait unconditionally unlocked. Changing an earlier selection removes later selections that are no longer eligible. Both fields also filter level-up trait picks.
+Both fields list trait IDs or story start IDs: a trait can require, or be blocked by, other traits or specific story starts. At character creation, categories are evaluated in `traitCategories` order after the story start is chosen. A story start dependency always takes effect; a trait dependency only constrains choices in categories after the referenced trait's own category. A dependency that is neither an earlier-category trait nor a story start leaves the trait unconditionally unlocked. Changing an earlier selection removes later selections that are no longer eligible. Both fields also filter level-up trait picks.
 
 **Trigger-granted traits:** a trait added by a `player-traits` trigger effect applies its modifiers and abilities but does NOT grant its `startingItems`. Only permanent acquisition paths (character creation, level-up picks) hand out starting items. Trait bonuses are reconciled as net deltas, so swapping traits never double-applies a modifier.
 
@@ -123,7 +123,7 @@ The `item` must reference a valid item key from `tabs/items.json`.
 Array of prerequisite checks. All must be met for the trait to appear as a level-up pick. Same format as ability requirements.
 
 ```typescript
-{ type: 'skill', variable: 'skill name', amount: 3 }      // Skill level >= 3
+{ type: 'skill', variable: 'skill ID', amount: 3 }      // Skill level >= 3
 { type: 'attribute', variable: 'strength', amount: 14 }   // Attribute value >= 14
 { type: 'characterLevel', amount: 5 }                     // Character level >= 5 (no variable)
 { type: 'resource', variable: 'mana', amount: 50 }        // Resource max >= 50
@@ -181,6 +181,13 @@ When creating a trait that represents a **species** (playable race):
 6. Skills should reflect innate species abilities or cultural training
 
 See [Species Consistency Rules](../species-rules.md) for the full requirements.
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
+- Trait categories are entities too: `traitCategories` is keyed by entity ID, and a new category takes a fresh ID. Category order in the tab is the order Voyage stores and evaluates, so add a new category where it should appear.
 
 ## Reference
 

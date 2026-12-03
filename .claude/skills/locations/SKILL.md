@@ -13,12 +13,12 @@ Edit `tabs/locations.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `basicInfo` | Freeform descriptive paragraph about the location |
 | `x` | X coordinate - generate random value within the region |
 | `y` | Y coordinate - generate random value within the region |
 | `radius` | Infer from description (see radius guidelines below) |
-| `region` | Must exist in `tabs/regions.json` |
+| `region` | ID of a region in `tabs/regions.json` |
 | `complexityType` | Always `"complex"` |
 | `detailType` | Always `"detailed"` |
 | `hiddenInfo` | Full paragraph with location secrets - always include |
@@ -28,7 +28,8 @@ Edit `tabs/locations.json`.
 
 | Field | When to Include |
 |-------|-----------------|
-| `known` | Set to `false` to hide from map at game start. Omit or set `true` for visible by default |
+| `initialKnown` | Always set explicitly: `true` for locations visible at game start, `false` for locations to discover. A location without it starts unknown and becomes known once visited |
+| `hidden` | Set to `true` only for a location that should be hidden until a `location-hidden` trigger effect reveals it. Omit otherwise |
 | `areas` | Optional - include when the location has distinct internal spaces |
 | `factions` | Only for major plot-relevant faction presence |
 | `npcLevelRange` | `{ min, max }` band for NPCs generated here whose level you don't set explicitly. Use it to keep a low-level village or a high-level dungeon on-theme regardless of party level |
@@ -43,10 +44,10 @@ Omit these fields (auto-set at runtime):
 
 For locations with distinct internal spaces, define interconnected areas.
 
-Each area needs:
+Each area is keyed by its own entity ID and needs:
+- `name`: The area's display name
 - `description`: Freeform description of the area
-- `paths`: Array of connected area names
-- `name` (optional): Display label only. The area's key is its identity for `paths`, story starts, and NPC placement
+- `paths`: Array of the IDs of connected areas in the same location
 - `images.establishingShot`: The area's establishing-shot image, `{ crop: { focus: { x, y }, zoom }, imageUrl }`. `crop` (focus x/y and zoom) is required whenever the image object is present; `imageUrl` is optional. When `imageUrl` is absent, the engine generates an image during play and saves it back; an existing image is never regenerated
 
 Do not set `visualTags` on areas.
@@ -93,7 +94,8 @@ interface Location {
   complexityType: 'complex'
   detailType: 'detailed'
   hiddenInfo: string
-  known?: boolean
+  initialKnown?: boolean
+  hidden?: boolean
   areas?: Record<string, Area>
   factions?: string[]
   npcLevelRange?: { min: number; max: number }
@@ -101,9 +103,9 @@ interface Location {
 }
 
 interface Area {
-  name?: string
+  name: string             // Display name; the area's key is its entity ID
   description: string
-  paths: string[]
+  paths: string[]          // IDs of connected areas in the same location
   images?: { establishingShot?: SceneImage }
   visualTags?: string[]
 }
@@ -113,6 +115,13 @@ interface SceneImage {
   imageUrl?: string
 }
 ```
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
+- Areas are keyed by entity ID as well: each new area takes a fresh ID as its key and carries its display `name`. Area `paths` hold area IDs from the same location.
 
 ## Reference
 

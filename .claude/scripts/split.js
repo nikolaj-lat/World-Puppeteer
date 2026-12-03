@@ -24,7 +24,7 @@
  *   - traits.json         (traits and traitCategories)
  *   - abilities.json      (ability definitions)
  *   - story-starts.json   (story start scenarios)
- *   - triggers.json       (trigger + quest-trigger definitions)
+ *   - triggers.json       (triggerDefinitions + questTriggers)
  *   - narrative-events.json (narrative event definitions)
  *   - quests.json         (quest + arc definitions)
  *   - world-lore.json     (worldLore entries)
@@ -70,7 +70,7 @@ const SECTIONS = {
   traits: ['traitCategories', 'traits'],
   abilities: ['abilities'],
   'story-starts': ['storyStarts'],
-  triggers: ['triggers', 'questTriggers'],
+  triggers: ['triggerDefinitions', 'questTriggers'],
   'narrative-events': ['narrativeEvents'],
   quests: ['quests', 'arcs'],
   'world-lore': ['worldLore'],
