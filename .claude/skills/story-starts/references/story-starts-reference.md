@@ -6,12 +6,12 @@ Complete documentation for `tabs/story-starts.json`.
 
 ```typescript
 interface StoryStart {
-  name: string                      // ✅ Identifier, must match object key
+  name: string                      // ✅ Identifier; the record's key is its entity ID
   description: string               // ✅ Player-facing selection text
   storyStart: string                // ✅ Opening narrative for AI to expand
-  locations: string[]               // ✅ Valid location keys from locations.json
-  locationAreas: string[]           // ✅ Valid area keys, or [] for any area
-  startingQuests?: string[]         // ✅ Quest ids or unique quest names; hidden quests become 'available' at start
+  locations: string[]               // ✅ Location IDs (keys of locations.json)
+  locationAreas: string[]           // ✅ Area IDs from those locations, or [] for any area
+  startingQuests?: string[]         // ✅ Quest IDs; hidden quests become 'available' at start
   firstQuest?: string               // ✅ Freeform instruction for AI quest generation on turn 0
   startingItems?: InventoryDefinition[]  // ✅ Additional starting items
   startingPartyNPCs?: string[]      // ✅ NPC keys that join party at start
@@ -28,18 +28,18 @@ interface StoryStart {
 
 `allowPlayerInput` is engine-controlled: only the built-in story start named exactly "Write Your Own" keeps it (forced on, with an empty `storyStart`). Do not set it on authored starts.
 
-**Name uniqueness:** keep story start display names unique. Story starts can be referenced from elsewhere in the config (for example from a trait's `unlockedBy` or `excludedBy`) by id or by name; a name shared with another definition resolves to nothing, while an exact id always resolves.
+**Name uniqueness:** keep story start display names unique. Story starts are referenced from elsewhere in the config (for example from a trait's `unlockedBy` or `excludedBy`) by entity ID, which always resolves; unique names keep them distinguishable for creators.
 
 ## InventoryDefinition Schema
 
 ```typescript
 interface InventoryDefinition {
-  item: string         // Item key or name from items.json
+  item: string         // Item ID (the key in items.json)
   quantity: number     // Whole number of items to grant
 }
 ```
 
-Used by `startingItems` to specify additional inventory items. Entries resolve against the world's item definitions by key or by name. Quantities must be whole numbers; fractional or absurdly large quantities are silently dropped.
+Used by `startingItems` to specify additional inventory items. Entries hold item IDs (keys of the world's item definitions). Quantities must be whole numbers; fractional or absurdly large quantities are silently dropped.
 
 ## Initialization Lifecycle
 
@@ -56,7 +56,7 @@ firstQuest -> on turn 0, injects instruction into AI quest generation
 ```
 
 **Key difference:**
-- `startingQuests`: Array of quest ids or unique quest names from `tabs/quests.json` - promotes those quests from `'hidden'` to `'available'` at start; a quest already accepted (e.g. via its authored `status`) keeps its status
+- `startingQuests`: Array of quest IDs from `tabs/quests.json` - promotes those quests from `'hidden'` to `'available'` at start; a quest already accepted (e.g. via its authored `status`) keeps its status
 - `firstQuest`: Freeform text instruction - forces AI to generate a quest matching this description on turn 0
 
 These are independent systems.
@@ -83,8 +83,8 @@ locations array provided?
 
 ### 3. Party NPC Setup
 
-For each NPC key in `startingPartyNPCs`:
-1. Find NPC by name in game state
+For each NPC ID in `startingPartyNPCs`:
+1. Find the NPC by ID in game state
 2. Move NPC to starting location/area
 3. Add to `partyState.partyMembers`
 4. Set `npc.known = true` (appears in journal)
@@ -138,9 +138,9 @@ Use this when one story-start has a distinctly different tone, scope, or quest c
 
 | Field | References |
 |-------|------------|
-| `locations` | `tabs/locations.json` (keys, not names) |
+| `locations` | `tabs/locations.json` (location IDs, not names) |
 | `locationAreas` | `areas` object within referenced locations |
-| `startingQuests` | `tabs/quests.json` (quest ids, or unique quest names) |
+| `startingQuests` | `tabs/quests.json` (quest IDs) |
 | `firstQuest` | Freeform text (no reference) |
-| `startingItems[].item` | `tabs/items.json` (item keys or names) |
-| `startingPartyNPCs` | `tabs/npcs.json` (keys, not names) |
+| `startingItems[].item` | `tabs/items.json` (item IDs) |
+| `startingPartyNPCs` | `tabs/npcs.json` (NPC IDs, not names) |

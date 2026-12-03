@@ -7,13 +7,15 @@ agent: triggers
 
 # Triggers
 
-Edit `tabs/triggers.json`.
+Edit `tabs/triggers.json`. World triggers go under `triggerDefinitions`, quest triggers under `questTriggers`; both are records keyed by entity ID, with the trigger's display `name` inside.
+
+**Never** write a top-level `triggers` key: the engine renamed it to `triggerDefinitions` and ignores the old name.
 
 ## Required Fields
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `conditions` | Array of TriggerCondition objects (see format below) |
 | `effects` | Array of TriggerEffect objects (see format below) |
 
@@ -32,6 +34,8 @@ Edit `tabs/triggers.json`.
 
 Omit these fields (auto-set or unused):
 - `embeddingId` (auto-generated for semantic conditions)
+
+Never name an authored trigger "Quest progress"; that name marks engine-generated quest progress triggers, which sync strips.
 
 ## TriggerCondition Format
 
@@ -52,16 +56,25 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 ```typescript
 { type: '...', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'string' }
 // For npc-*, also include: npc. An off-stage or unresolved NPC matches no operator, notEquals/notContains included
-// npc-type compares the NPC type key from tabs/npc-types.json, not a type's display name
+// npc-type compares the NPC type ID from tabs/npc-types.json, not a type's display name
 ```
 
-**Number conditions** (`player-level`, `game-tick`, `player-resource`, `npc-relationship`, `skill-value`, `npc-health`, `npc-health-percent`):
+**Number conditions** (`player-level`, `game-tick`, `player-resource`, `npc-relationship`, `skill-value`, `npc-health`, `npc-health-percent`, `day`, `player-item`):
 ```typescript
 { type: '...', operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual', value: number }
-// For player-resource, also include: resource: 'resourceName'
+// For player-resource, also include: resource: 'resourceId'
 // For npc-relationship, npc-health, npc-health-percent, also include: npc
-// For skill-value, also include: skill (id or display name). Compares skill level; a character without the skill matches nothing
+// For skill-value, also include: skill (skill ID). Compares skill level; a character without the skill matches nothing
 // npc-health is absolute current HP (equals 0 = the death check); npc-health-percent is current/max as 0-100, unrounded
+// For player-item, also include: item (item key from tabs/items.json); value is the quantity held. No target field
+```
+
+**Time of day and story start conditions** (`time-of-day`, `story-start`):
+```typescript
+{ type: 'time-of-day', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'midnight' }
+// Compares the party's time of day (empty until something sets it); with equals, only those seven names can match
+{ type: 'story-start', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'storyStartId' }
+// Compares the ID of the story start the game began from
 ```
 
 **Action outcome condition** (`action-success-level`):
@@ -73,18 +86,18 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 
 **NPC relationship stage condition** (`npc-relationship-stage`):
 ```typescript
-{ type: 'npc-relationship-stage', npc: 'npcName', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'stage name' }
+{ type: 'npc-relationship-stage', npc: 'npcId', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'stage name' }
 // Compares against the NPC's current stage name from the world's relationshipStages; a score matching no stage reads as 'Neutral'
 ```
 
 **Boolean conditions** (`known-entity`, `npc-in-scene`, `npc-in-party`, `npc-in-combat`):
 ```typescript
-{ type: 'known-entity', operator: 'equals' | 'notEquals', value: boolean, entity: 'entityName' }
-{ type: 'npc-in-scene' | 'npc-in-party' | 'npc-in-combat', operator: 'equals' | 'notEquals', value: boolean, npc: 'npcName' }
+{ type: 'known-entity', operator: 'equals' | 'notEquals', value: boolean, entity: 'entityId' }
+{ type: 'npc-in-scene' | 'npc-in-party' | 'npc-in-combat', operator: 'equals' | 'notEquals', value: boolean, npc: 'npcId' }
 // npc-in-combat covers attacking or being attacked this turn, and describes this turn only
 ```
 
-**NPC selectors:** every `npc` field takes an authored NPC name, or `anySceneNPC` / `anyPartyNPC` in conditions (passes if any NPC in the set matches) and `allSceneNPCs` / `allPartyNPCs` in effects (fans out; `npc-portrait` takes a name only). A wrong-slot selector resolves to nothing; avoid giving NPCs those four names.
+**NPC selectors:** every `npc` field takes an authored NPC's ID, or `anySceneNPC` / `anyPartyNPC` in conditions (passes if any NPC in the set matches) and `allSceneNPCs` / `allPartyNPCs` / `satisfyingNPCs` in effects (fans out; `npc-portrait` takes an NPC ID only, never a selector). `satisfyingNPCs` acts on the NPCs this trigger's `anySceneNPC` / `anyPartyNPC` condition matched, so the trigger must have such a condition. A wrong-slot selector is a validation error; avoid giving NPCs any of the five selector names.
 
 **Array conditions** (`player-traits`, `quests-completed`):
 ```typescript
@@ -98,11 +111,11 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 
 **Status conditions** (`quest-status`, `narrative-event-status`):
 ```typescript
-{ type: 'quest-status', questId: 'questKey', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'string' }
+{ type: 'quest-status', questId: 'questId', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'string' }
 // Quest statuses: hidden | planned | available | expired | accepted | completed | abandoned | rejected
-// questId resolves by quest key first, then by unique quest name
+// questId holds the quest's entity ID
 
-{ type: 'narrative-event-status', eventId: 'eventKey', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'string' }
+{ type: 'narrative-event-status', eventId: 'eventId', operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex', value: 'string' }
 // Event statuses: inactive | active | stopped | completed
 ```
 
@@ -117,20 +130,20 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 ### Quest Effects
 
 ```typescript
-{ type: 'quest-progress', questId: 'questKey' }  // Marks main objective satisfied, shows a status line
-{ type: 'quest-complete', questId: 'questKey' }  // Same, but silent — no player-visible status line
-{ type: 'quest-init', operator: 'set', value: 'Quest Name' }  // Makes a hidden or planned quest available
-{ type: 'quest-accept', operator: 'set', value: 'Quest Name' }  // Accepts an authored quest (hidden/planned/available) as the party's active quest
-{ type: 'quest-plan', operator: 'set', value: 'Quest Name' }  // Moves a hidden quest to planned: invisible, reserved against AI quest generation
-{ type: 'quest-objective-reveal', questId: 'questKey', objectiveId: 'objectiveKey' }  // Activates an authored objective, makes it the active objective
-{ type: 'quest-objective-complete', questId: 'questKey', objectiveId: 'objectiveKey' }  // Completes the objective, advances next step
+{ type: 'quest-progress', questId: 'questId' }  // Marks main objective satisfied, shows a status line
+{ type: 'quest-complete', questId: 'questId' }  // Same, but silent — no player-visible status line
+{ type: 'quest-init', operator: 'set', value: 'questId' }  // Makes a hidden or planned quest available
+{ type: 'quest-accept', operator: 'set', value: 'questId' }  // Accepts an authored quest (hidden/planned/available) as the party's active quest
+{ type: 'quest-plan', operator: 'set', value: 'questId' }  // Moves a hidden quest to planned: invisible, reserved against AI quest generation
+{ type: 'quest-objective-reveal', questId: 'questId', objectiveId: 'objectiveId' }  // Activates an authored objective, makes it the active objective
+{ type: 'quest-objective-complete', questId: 'questId', objectiveId: 'objectiveId' }  // Completes the objective, advances next step
 ```
 
 ### Next-Step Effects
 
 ```typescript
-{ type: 'quest-next-step-set', questId: 'questKey', text: 'guidance', source: 'objective' | 'narrative-event' }
-{ type: 'quest-next-step-clear', questId: 'questKey' }
+{ type: 'quest-next-step-set', questId: 'questId', text: 'guidance', source: 'objective' | 'narrative-event' }
+{ type: 'quest-next-step-clear', questId: 'questId' }
 { type: 'party-next-step-set', text: 'guidance', source: 'objective' | 'narrative-event' }  // Party-wide guidance; with source 'objective' it only applies when there is an accepted active quest
 { type: 'party-next-step-clear' }
 ```
@@ -138,19 +151,42 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 ### Narrative Event Effects
 
 ```typescript
-{ type: 'narrative-event-start', eventId: 'eventKey' }  // Starts (or resumes) a narrative event; ignored if another event is active
+{ type: 'narrative-event-start', eventId: 'eventId' }  // Starts (or resumes) a narrative event; ignored if another event is active
 ```
 
 ### Location Effects
 
 ```typescript
-{ type: 'party-realm' | 'party-region' | 'party-location' | 'party-area', operator: 'set', value: 'name' }
+{ type: 'party-realm' | 'party-region' | 'party-location' | 'party-area', operator: 'set', value: 'realm, region, location or area ID' }
+```
+
+### Location State Effects
+
+```typescript
+{ type: 'location-hidden', location: 'locationId', operator: 'set' | 'toggle', value?: boolean }
+{ type: 'location-move', location: 'locationId', operator: 'set' | 'add', x?: number, y?: number, region?: 'regionId' }  // At least one of x, y, region; 'add' offsets
+{ type: 'location-image', location: 'locationId', area?: 'areaId', operator: 'set', value: 'official image URL' }
+```
+
+### Time Effects
+
+```typescript
+{ type: 'day', operator: 'add' | 'subtract' | 'set', value: number }
+{ type: 'time-of-day', operator: 'set', value: 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'midnight' }
+```
+
+### Item and Ability Effects
+
+```typescript
+{ type: 'item-add' | 'item-remove', item: 'itemId', quantity?: number }  // quantity: whole number >= 1
+{ type: 'player-abilities', operator: 'add' | 'remove', value: 'abilityId' }
+// Optional on all three: target: 'allPlayers' | 'satisfyingPlayers'
 ```
 
 ### Resource Effects
 
 ```typescript
-{ type: 'player-resource', resource: 'resourceName', operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide', value: number }
+{ type: 'player-resource', resource: 'resourceId', operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide', value: number }
 // Optional: target: 'allPlayers' | 'satisfyingPlayers' — which players the effect applies to
 // Healing a living near-death or dying player clears that state. In permadeath games a dead player cannot be revived this way (health is forced back to 0)
 ```
@@ -158,13 +194,13 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 ### Entity Knowledge Effects
 
 ```typescript
-{ type: 'known-entity', entity: 'entityName', operator: 'set' | 'toggle', value?: boolean }
+{ type: 'known-entity', entity: 'entityId', operator: 'set' | 'toggle', value?: boolean }
 ```
 
 ### Trait Effects
 
 ```typescript
-{ type: 'player-traits', operator: 'set' | 'add' | 'remove', value: 'traitName' | ['trait1', 'trait2'] }
+{ type: 'player-traits', operator: 'set' | 'add' | 'remove', value: 'traitId' | ['traitId', 'traitId'] }
 // Optional: target: 'allPlayers' | 'satisfyingPlayers' — which players the effect applies to
 // Applies the trait's modifiers and abilities, but does NOT grant the trait's startingItems
 ```
@@ -173,7 +209,7 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 
 ```typescript
 { type: 'player-level' | 'player-experience', operator: 'add' | 'subtract' | 'set', value: number }
-{ type: 'player-skill', skill: 'skillIdOrName', operator: 'add' | 'subtract' | 'set', value: number }
+{ type: 'player-skill', skill: 'skillId', operator: 'add' | 'subtract' | 'set', value: number }
 { type: 'player-attribute', attribute: 'attributeName', operator: 'add' | 'subtract' | 'set', value: number }
 // value: whole number >= 0. Optional: target: 'allPlayers' | 'satisfyingPlayers'
 // Levels/skills/attributes clamp to the world's ranges; player-skill updates a skill the character already has; player-attribute applies as a bonus to existing attributes
@@ -182,18 +218,18 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 ### NPC Relationship Effect
 
 ```typescript
-{ type: 'npc-relationship', npc: 'npcName', operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide', value: number }
+{ type: 'npc-relationship', npc: 'npcId', operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide', value: number }
 // Result clamps to -100..100 and rounds to a whole number; a missing NPC is a silent no-op
 ```
 
 ### NPC State Effects
 
 ```typescript
-{ type: 'npc-health', npc: 'npcName', operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide', value: number }  // Clamps 0..max HP; healing revives the downed; set 0 kills
-{ type: 'npc-in-party', npc: 'npcName', operator: 'set' | 'toggle', value?: boolean }  // set without value means true; a downed or dead NPC stays out
-{ type: 'npc-portrait', npc: 'npcName', operator: 'set', value: 'httpsImageUrl' }  // Latitude-hosted https image URL only; named NPC only
-{ type: 'npc-placement', npc: 'npcName', operation: 'moveHere' | 'moveAway' }  // Into the party's scene / off-stage (last-seen recorded)
-{ type: 'npc-placement', npc: 'npcName', operation: 'moveTo', location: 'name', area: 'name' }  // moveTo requires both location and area
+{ type: 'npc-health', npc: 'npcId', operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide', value: number }  // Clamps 0..max HP; healing revives the downed; set 0 kills
+{ type: 'npc-in-party', npc: 'npcId', operator: 'set' | 'toggle', value?: boolean }  // set without value means true; a downed or dead NPC stays out
+{ type: 'npc-portrait', npc: 'npcId', operator: 'set', value: 'portraitKey' }  // A key of the NPC's `portraits` map, or a Latitude-hosted https image URL; a specific NPC's ID only
+{ type: 'npc-placement', npc: 'npcId', operation: 'moveHere' | 'moveAway' }  // Into the party's scene / off-stage (last-seen recorded)
+{ type: 'npc-placement', npc: 'npcId', operation: 'moveTo', location: 'locationId', area: 'areaId' }  // moveTo requires both location and area
 ```
 
 ### Music Effects
@@ -264,6 +300,13 @@ interface Trigger {
   script?: string
 }
 ```
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
+- A `script` compares IDs at runtime. Reference a record in a script by its ID, never its name; the edit hook flags names as `wp_script_ref`.
 
 ## Reference
 

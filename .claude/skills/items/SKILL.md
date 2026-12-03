@@ -13,7 +13,7 @@ Edit `tabs/items.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `category` | Must be in itemSettings.itemCategories (armor, consumable, etc.) |
 | `description` | Brief flavor text describing the item's appearance and nature |
 | `bonuses` | Array of bonuses - use `[]` if item is not equipable |
@@ -26,6 +26,8 @@ Edit `tabs/items.json`.
 | `mediaContent` | Required for readable items - the text content to display |
 | `imageUrl` | Optional URL for the item's image |
 | `imageFocusX`, `imageFocusY`, `imageZoom` | Optional crop/focus adjustments for the item's image |
+| `tier` | Optional. A key from `itemSettings.tiers` that fits the item's rarity. Never on the currency item |
+| `estimatedValue` | Optional. Value of one item in world currency, as a whole number inside the tier's `valueRange`. Never on the currency item |
 
 ## Never Include
 
@@ -79,14 +81,23 @@ interface ItemDefinition {
   imageFocusX?: number
   imageFocusY?: number
   imageZoom?: number
+  tier?: string
+  estimatedValue?: number
 }
 
 interface ItemBonus {
   type: 'resource' | 'stat' | 'attribute' | 'skill'
   variable: string
   value: number
+  pickCount?: number
 }
 ```
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

@@ -6,9 +6,9 @@ Complete documentation for `tabs/realms.json`.
 
 ```typescript
 interface Realm {
-  name: string            // ✅ Display name, must match object key
+  name: string            // ✅ Display name; the record's key is its entity ID
   basicInfo: string     // ✅ Prose realm description
-  known?: boolean         // ✅ Defaults to true; set false to hide at game start
+  initialKnown?: boolean         // ✅ Defaults to true; set false to hide at game start
 }
 ```
 
@@ -30,7 +30,7 @@ Realm (optional, thematic container)
 
 ## Runtime Behavior
 
-When the game initializes, realms default to `known: true` unless the config explicitly sets `known: false`. Players cannot access locations in unknown realms.
+When the game initializes, realms default to `initialKnown: true` unless the config explicitly sets `initialKnown: false`. Players cannot access locations in unknown realms.
 
 To reveal or hide a realm dynamically, use a trigger effect:
 
@@ -71,6 +71,6 @@ For cross-realm travel to work, locations must have their region's `realm` field
 
 | Field | References |
 |-------|------------|
-| Region's `realm` | Keys in `tabs/realms.json` |
-| Trigger `party-realm` | Keys in `tabs/realms.json` |
-| Story start realm | Keys in `tabs/realms.json` |
+| Region's `realm` | Realm IDs (the keys of `tabs/realms.json`) |
+| Trigger `party-realm` | Realm IDs (the keys of `tabs/realms.json`) |
+| Story start realm | Realm IDs (the keys of `tabs/realms.json`) |

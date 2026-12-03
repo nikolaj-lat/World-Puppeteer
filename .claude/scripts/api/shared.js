@@ -98,6 +98,14 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
+// Order-sensitive serialization for detecting reorders made in Studio (e.g.
+// story start order). Top-level section order only reflects how tabs merge,
+// so it is sorted; every nested key order is kept as stored.
+function orderedJson(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return JSON.stringify(value);
+  return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${JSON.stringify(value[k])}`).join(',')}}`;
+}
+
 async function sleep(seconds) {
   await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 }
@@ -188,6 +196,7 @@ module.exports = {
   SECRETS_PATH,
   STATE_PATH,
   apiRequest,
+  orderedJson,
   canonicalJson,
   compactJson,
   getApiBase,

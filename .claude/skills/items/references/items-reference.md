@@ -6,7 +6,7 @@ Complete documentation for `tabs/items.json`.
 
 ```typescript
 interface ItemDefinition {
-  name: string                                 // ✅ Item name, must match object key
+  name: string                                 // ✅ Item name; the record's key is its entity ID
   category: string                             // ✅ Must be in itemSettings.itemCategories
   description: string                          // ✅ Flavor text describing the item
   bonuses: ItemBonus[]                         // ✅ Stat bonuses, can be empty []
@@ -16,8 +16,12 @@ interface ItemDefinition {
   imageFocusX?: number                         // ✅ Horizontal crop focus for the image
   imageFocusY?: number                         // ✅ Vertical crop focus for the image
   imageZoom?: number                           // ✅ Zoom level for the image crop
+  tier?: string                                // ✅ Item tier id from itemSettings.tiers. Omit to leave the item unclassified. An unconfigured tier id is rejected. ❌ Never on the currency item
+  estimatedValue?: number                      // ✅ Value of ONE item in world currency (nonnegative whole number, not a stack total). With a tier, must fall inside that tier's valueRange. Shown to players on the expanded inventory card. Not a guaranteed sale price; nothing in the engine derives shop prices from it. Omit when unknown. Items without a tier or value keep none; the engine never invents one. ❌ Never on the currency item
 }
 ```
+
+The currency item is the item type whose `name` matches `itemSettings.currencyName`.
 
 ### Legend
 
@@ -65,6 +69,7 @@ interface ItemBonus {
   type: 'resource' | 'stat' | 'attribute' | 'skill'  // Bonus category
   variable: string                                    // Target stat/attribute/skill/resource name
   value: number                                       // Modifier amount
+  pickCount?: number                                  // ✅ Positive whole number, default 1. How many of the tier's bonus picks this bonus counts as
 }
 ```
 
@@ -135,6 +140,7 @@ All are automatically equipped if possible.
 |-------|------------|
 | `category` | `itemSettings.itemCategories` in `tabs/settings.json` |
 | `slot` | `itemSettings.itemSlots` in `tabs/settings.json` |
+| `tier` | `itemSettings.tiers` keys in `tabs/settings.json` |
 | `bonuses.variable` (attribute) | `attributeSettings.attributeNames` in `tabs/settings.json` |
 | `bonuses.variable` (skill) | `tabs/skills.json` keys |
 | `bonuses.variable` (resource) | `resourceSettings.resources` in `tabs/settings.json` |

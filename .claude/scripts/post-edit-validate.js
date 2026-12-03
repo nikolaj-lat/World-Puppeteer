@@ -215,6 +215,11 @@ const needsAttributes = errorDetails.some(d =>
 
 // Build suggestion message
 let suggestions = '\n\nTo fix, either:\n1. Change the invalid values to valid ones listed above';
+const mentionsReferences = errorDetails.some(d => /non-existent|invalid-reference|not found|Invalid path/i.test(d.error.message || ''));
+if (mentionsReferences) {
+  suggestions += '\n   References and tab keys hold entity IDs, never names. Look an ID up with: node .claude/scripts/find-id.js "<name>"';
+  suggestions += '\n   A new record needs a fresh ID as its key: node .claude/scripts/new-id.js';
+}
 
 const hasSkillSuggestions = needsSettings || needsLocations || needsNpcs || needsNpcTypes ||
   needsItems || needsFactions || needsRegions || needsRealms || needsAbilities || needsSkills ||

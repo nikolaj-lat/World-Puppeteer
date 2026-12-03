@@ -93,5 +93,5 @@ const top = centerY - (loc.y * scale) - scaledDiameter / 2; // NEGATIVE for y in
 3. For each realm, determine grid bounds from region coordinates
 4. Render realm as CSS grid, place regions at their x,y positions
 5. Within each region cell, plot locations using the positioning formula
-6. Add hover tooltips for regions (name, description) and locations (name, x, y, radius, description)
+6. Add hover tooltips for regions (name, description) and locations (name, x, y, radius, description). Records are keyed by entity ID and `realm` / `region` hold IDs, so labels always come from each record's `name`, never its key
 7. Write to `stuff/world-map.html`, open in browser

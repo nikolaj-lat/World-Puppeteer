@@ -78,13 +78,13 @@ The balanced values below support this progression curve.
 | Field | Balanced Value | Notes |
 |-------|----------------|-------|
 | `startingItems` | `[]` | Starting items come from traits |
+| `tiers` | Engine defaults (`mundane`, `artisan`, `special`, `legendary`) | 1-10 tiers with lowercase ids; tune `description`, `rarityGuidance`, and `valueRange` to the world's economy. Each tier needs a distinct `color` |
 
 ### Combat Settings
 
 | Field | Balanced Value | Notes |
 |-------|----------------|-------|
-| `baseCombatXP` | `200` | Combat is rewarding |
-| `minCombatXP` | `50` | Trivial fights still meaningful |
+| `tierXPRewards` | `{ trivial: 10, weak: 50, average: 100, strong: 150, elite: 200, boss: 400, mythic: 1000 }` | XP per defeated NPC tier; all seven tiers required |
 | `abilityCooldown` | `0` | Cooldown for AI-generated (learned) abilities + throttle on learning new ones; does not affect predefined abilities |
 | `abilityBonus` | `10` | Default bonus for AI-generated (learned) abilities; does not scale predefined abilities |
 | `npcDailyHealingAmount` | `999` | NPCs fully heal daily |
@@ -115,7 +115,7 @@ Required section. Character XP and level-up configuration lives here (legacy con
 | `traitPickEveryLevels` | `10` | Grant trait picks every N levels |
 | `traitPicksPerGrant` | `1` | Trait picks per grant |
 | `locationDiscoveryXP` | `10` | XP per party member on first entering an area |
-| `levelUpTraitPool` | `[]` | Trait names offered on level-up picks — **empty means no trait picks are ever granted**; entries must name existing traits (see the traits skill) |
+| `levelUpTraitPool` | `[]` | Trait IDs offered on level-up picks — **empty means no trait picks are ever granted**; entries must hold existing trait IDs (see the traits skill) |
 | `milestoneTitles` | defaults | `{ levelGranted, title }[]` — titles granted when a level is hit exactly; levels unique positive integers, titles non-blank |
 
 All numeric fields must be positive whole numbers except `extraRequiredXPPerCharacterLevel` (non-negative).
@@ -135,6 +135,8 @@ These must be configured per-world:
 | `itemSettings.currencyName` | Thematic currency name |
 | `itemSettings.itemCategories` | Always include `"Armor"`, `"Consumable"`, plus world-specific |
 | `itemSettings.itemSlots` | World-specific |
+| `itemSettings.tiers` | Per-tier `displayName`, `color` (#RRGGBB, distinct), `description`, `rarityGuidance`, `generationAllowed`, `valueRange` (whole numbers); `bonusPolicy` optional |
+| `combatSettings.abilityTiers` + `defaultTierId` | Optional pair: tiers for AI-learned abilities (see reference). Set both or neither |
 | `combatSettings.damageTypes` | Types that fit world theme |
 | `combatSettings.damageTypePresentation` | Required (use `{}` for none). Keyed by damage type, each entry `{ emoji }` sets the emoji shown for that damage type in the UI. Emoji characters only, no text |
 | `otherSettings.visualNovelModeByDefault` | Optional. `true`/`false` sets visual novel mode once when a player first enters the game. Leave unset to let each player's own device preference decide |
@@ -145,7 +147,7 @@ These must be configured per-world:
 
 ## worldVoices
 
-Optional record of voice presets keyed by an id you choose. Each preset pairs a display `label` with one of the character voice tags (`voiceTag`), plus optional delivery `instructions`, a `speed`, and audio `effects`. NPCs and premade characters point at a preset with `worldVoiceId`; the id must exist in `worldVoices`. Set `exposeInCharacterCreation: true` on presets players may pick for their own character at character creation; presets without it can still be assigned to NPCs and premades.
+Optional record of voice presets keyed by entity ID (a fresh one from `node .claude/scripts/new-id.js` for a new preset). Each preset pairs a display `label` with one of the character voice tags (`voiceTag`), plus optional delivery `instructions`, a `speed`, and audio `effects`. NPCs and premade characters point at a preset with `worldVoiceId`; the id must exist in `worldVoices`. Set `exposeInCharacterCreation: true` on presets players may pick for their own character at character creation; presets without it can still be assigned to NPCs and premades.
 
 `effects` is a partial object of sub-effects (`pitch`, `reverb`, `echo`, `eq`, `distortion`, `output`), each with an `enabled` flag plus its own parameters. Omit any sub-effect you do not use. The engine trims labels and tags and clamps out-of-range values (speed to 0.5-2, pitch to -12..12 semitones, mixes to 0-1, and so on), and the catalog size is capped, so keep the list to voices the world actually uses.
 

@@ -22,6 +22,7 @@ paths:
 - Before spawning an agent, check whether referenced entities exist (locations, factions, NPC types, etc.).
 - If they don't exist, spawn those agents in parallel so everything resolves.
 - Never reference something that hasn't been created yet without also creating it.
+- Tabs are keyed by entity ID and references hold IDs. Give agents the IDs of the records a brief mentions, written `Name (ID)` (look them up with `node .claude/scripts/find-id.js`), and when several new records must reference each other, mint their IDs first with `node .claude/scripts/new-id.js` and put them in every brief.
 
 ## After Agent Completion
 

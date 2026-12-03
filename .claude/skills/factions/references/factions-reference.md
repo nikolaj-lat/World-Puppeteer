@@ -6,12 +6,12 @@ Complete documentation for `tabs/factions.json`.
 
 ```typescript
 interface Faction {
-  name: string                     // ✅ Faction name, must match object key
+  name: string                     // ✅ Faction name; the record's key is its entity ID
   basicInfo: string                // ✅ Public information about the faction
   factionType: 'minor' | 'major'   // ✅ major: passed to new-region generation, journal label "World"; minor: journal label "Local"
   hiddenInfo?: string              // ✅ Secret information revealed via gameplay
   embeddingId?: string             // ✅ Reference to embeddings record
-  known?: boolean                  // ✅ true: in the journal from the start. false or omitted: hidden until the story names the faction
+  initialKnown?: boolean                  // ✅ true: in the journal from the start. false or omitted: hidden until the story names the faction
 }
 ```
 
@@ -24,11 +24,11 @@ interface Faction {
 
 Factions are copied into the game exactly as authored; no field is overwritten or defaulted at game start.
 
-A faction is known only when `known` is `true`. With `known: false`, or with no `known` field at all, it is hidden: absent from the journal and reading as not known to `known-entity` trigger conditions, until the latest story text names it in full as a whole word or a `known-entity` effect reveals it.
+A faction is known only when `initialKnown` is `true`. With `initialKnown: false`, or with no `initialKnown` field at all, it is hidden: absent from the journal and reading as not known to `known-entity` trigger conditions, until the latest story text names it in full as a whole word or a `known-entity` effect reveals it.
 
 ## Factions Are Authored Content
 
-The authored faction roster is the complete roster for the game. The engine feeds factions to the AI as fixed context (names, `basicInfo`, `hiddenInfo`, type, and known state) and manages their `known` flag during play, through story mentions and triggers.
+The authored faction roster is the complete roster for the game. The engine feeds factions to the AI as fixed context (names, `basicInfo`, `hiddenInfo`, type, and known state) and manages their `initialKnown` flag during play, through story mentions and triggers.
 
 ## Faction Types
 
@@ -74,15 +74,15 @@ regions: {
 }
 ```
 
-Entries are faction keys from `tabs/factions.json`.
+Entries are faction entity IDs (the keys of `tabs/factions.json`).
 
 ## Discovery Mechanic
 
-Factions default to `known: true` unless the config sets `known: false`. An unknown faction is hidden from the party's faction list until it becomes known, which happens in two ways:
+A faction is hidden unless `initialKnown` is `true` (see above); set it explicitly on every faction. An unknown faction is hidden from the party's faction list until it becomes known, which happens in two ways:
 
-**Story mention.** After each turn the engine scans the latest story text for the faction's full `name` as a whole word. Matching ignores case and collapses spacing, so "the iron legion" reveals `Iron Legion`. Each turn's scan covers that turn's story text, so a faction a trigger has set back to `known: false` stays hidden until its name is written again.
+**Story mention.** After each turn the engine scans the latest story text for the faction's full `name` as a whole word. Matching ignores case and collapses spacing, so "the iron legion" reveals `Iron Legion`. Each turn's scan covers that turn's story text, so a faction a trigger has set back to `initialKnown: false` stays hidden until its name is written again.
 
-**Trigger.** A `known-entity` effect sets `known` directly, in either direction:
+**Trigger.** A `known-entity` effect sets whether the faction is known directly, in either direction:
 ```typescript
 {
   type: 'known-entity',
@@ -100,7 +100,7 @@ No cross-reference fields live on factions themselves. Factions are referenced b
 
 | Field | References |
 |-------|------------|
-| `locations[].factions`, `regions[].factions` | Faction keys |
-| `npcs[].faction` | Faction key |
-| `known-entity` trigger `entity` | Faction key |
-| World lore entry key | Must match the faction key (see the world-lore sync rule in the skill) |
+| `locations[].factions`, `regions[].factions` | Faction IDs |
+| `npcs[].faction` | Faction ID |
+| `known-entity` trigger `entity` | Faction ID |
+| World lore entry `name` | Must match the faction's `name` (see the world-lore sync rule in the skill) |

@@ -17,7 +17,8 @@ Complete character and count limits for world configs.
 | realms | 100,000 chars |
 | traits | 1,750,000 chars |
 | traitCategories | 100,000 chars |
-| itemSettings | 5,000 chars |
+| itemSettings (excluding tiers) | 5,000 chars |
+| itemSettings.tiers | 200,000 chars |
 | gameModes | 100,000 chars |
 | nameFilterSettings | 150,000 chars |
 

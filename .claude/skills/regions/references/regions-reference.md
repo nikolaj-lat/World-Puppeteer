@@ -6,14 +6,14 @@ Complete documentation for `tabs/regions.json`.
 
 ```typescript
 interface Region {
-  name: string              // ✅ Display name, must match object key
+  name: string              // ✅ Display name; the record's key is its entity ID
   basicInfo: string         // ✅ Geographic and atmospheric description
   x: number                 // ✅ Integer grid coordinate (horizontal position)
   y: number                 // ✅ Integer grid coordinate (vertical position)
-  realm?: string            // ✅ Key from realms.json (optional)
-  factions?: string[]       // ✅ Keys from factions.json with regional presence
-  hiddenInfo?: string       // ✅ Unused — region secrets belong in location or NPC entries
-  known?: boolean           // ✅ Defaults to true; set false to hide at game start
+  realm?: string            // ✅ Realm ID from realms.json (optional)
+  factions?: string[]       // ✅ Faction IDs from factions.json with regional presence
+  hiddenInfo?: string       // ✅ Narrator-facing hidden information about the region
+  initialKnown?: boolean           // ✅ true: known at game start. Omitted: starts unknown (per the V37 community wiki)
   npcLevelRange?: { min: number, max: number }  // ✅ Optional level band for NPCs generated in this region, used when the location has no band of its own. NPCs with no explicit level are rolled near party level, then clamped into this band. NPCs with an explicit level ignore it
   images?: { map?: SceneImage }  // ✅ Region map image with its crop. When imageUrl is absent, the engine generates a map during play and saves it back; an existing map is never regenerated
 }
@@ -65,7 +65,7 @@ The `regionSize` setting in `locationSettings` determines the coordinate space w
 
 Realms are optional thematic containers. A region can exist:
 - **Without a realm**: For single-realm worlds, omit the `realm` field entirely
-- **Within a realm**: Reference the realm key for multi-realm worlds
+- **Within a realm**: Reference the realm's entity ID for multi-realm worlds
 
 Players can only access locations in regions whose realm is known (or regions without a realm).
 

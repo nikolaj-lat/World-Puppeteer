@@ -192,10 +192,10 @@ Agents running in the background cannot receive answers to their questions—suc
 ## The Stage (Project Structure)
 
 ```
-tabs/                    # The scripts (JSON content files)
+tabs/                    # The scripts (JSON content files), every record keyed by its Voyage entity id
 config.json              # The compiled production (auto-generated)
 config-backups/          # Prior productions, kept safe
-.creator-api.json        # The bond with Voyage (pinned world + sync state)
+.creator-api.json        # The bond with Voyage (pinned world, sync state, last-sync snapshot of ids and versions; gitignored)
 .claude/skills/          # Knowledge of the crafts
 .claude/agents/          # Your troupe's specializations
 ```

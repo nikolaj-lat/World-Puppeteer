@@ -106,7 +106,7 @@ The AI judges the event each turn it is active:
 
 `onCompleteEffects` takes the same effect objects as trigger effects, sharing the full trigger effect vocabulary: every effect type and its fields are documented in the triggers reference (see the triggers skill), so consult that rather than duplicating semantics here. They do NOT count against a trigger's effect cap.
 
-An event's `onCompleteEffects` is a plain effect list; trigger-style conditions have no counterpart here. NPC and player effects follow the same rules as in triggers: the `npc` field takes a specific NPC name or the `allSceneNPCs` / `allPartyNPCs` selectors, `npc-portrait` takes a name only, `npc-portrait` URLs must use official Latitude image hosting, and `npc-placement` with `moveTo` requires both `location` and `area`.
+An event's `onCompleteEffects` is a plain effect list; trigger-style conditions have no counterpart here. NPC and player effects follow the same rules as in triggers: the `npc` field takes a specific NPC ID or the `allSceneNPCs` / `allPartyNPCs` selectors, `npc-portrait` takes an NPC ID only, an `npc-portrait` value is one of that NPC's `portraits` keys or a URL on official Latitude image hosting, and `npc-placement` with `moveTo` requires both `location` and `area`.
 
 Common uses:
 

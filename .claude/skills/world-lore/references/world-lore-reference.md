@@ -6,6 +6,7 @@ Complete documentation for `tabs/world-lore.json`.
 
 ```typescript
 interface WorldLoreEntry {
+  name: string                    // ✅ Topic title; the record's key is its entity ID
   text: string                    // ✅ The lore content itself
   embeddingId?: string            // ❌ Server-derived; an authored value is stripped on save
 }

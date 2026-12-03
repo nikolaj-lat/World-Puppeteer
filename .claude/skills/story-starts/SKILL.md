@@ -13,11 +13,11 @@ Edit `tabs/story-starts.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly. Keep names unique: a story start referenced by a name shared with another definition resolves to nothing, an exact id always resolves |
+| `name` | Display name. The record's key is its entity ID, never the name. Keep names unique so creators can tell starts apart |
 | `description` | One compelling sentence shown during character creation |
 | `storyStart` | Opening narrative prompt for the AI (see format below) |
-| `locations` | Array of valid location keys - use one for specific starts, multiple for variety |
-| `locationAreas` | Array of area keys, or `[]` to allow any area in the location |
+| `locations` | Array of location IDs - use one for specific starts, multiple for variety |
+| `locationAreas` | Array of area IDs from those locations, or `[]` to allow any area in the location |
 
 ## Conditional Fields
 
@@ -65,7 +65,7 @@ Three-part structure:
 ## Quest Integration
 
 **startingQuests vs firstQuest:**
-- `startingQuests`: Array of quest ids or unique quest names from `tabs/quests.json` - at game start, hidden quests are promoted to `'available'`; quests already accepted (e.g. via a quest's authored `status`) keep their status
+- `startingQuests`: Array of quest IDs from `tabs/quests.json` - at game start, hidden quests are promoted to `'available'`; quests already accepted (e.g. via a quest's authored `status`) keep their status
 - `firstQuest`: Freeform text instruction - on turn 0, forces AI to generate a quest matching this description
 
 These are independent systems. Use `startingQuests` for predefined quests, use `firstQuest` for AI-generated opening quests.
@@ -88,6 +88,12 @@ interface StoryStart {
   allowPlayerInput?: boolean
 }
 ```
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

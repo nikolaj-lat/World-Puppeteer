@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { PROJECT_ROOT, canonicalJson, sha256 } = require('./shared');
+const { isGeneratedQuestProgress } = require('./entity-store');
 
 const TABS_DIR = path.join(PROJECT_ROOT, 'tabs');
 const BACKUP_DIR = path.join(PROJECT_ROOT, 'config-backups');
@@ -18,6 +19,7 @@ const SPLIT_SCRIPT = path.join(__dirname, '..', 'split.js');
 const {
   REQUIRED_TOP_LEVEL,
   OPTIONAL_TOP_LEVEL,
+  RENAMED_TOP_LEVEL,
   RESERVED_QUEST_PROGRESS_TRIGGER_PREFIX,
 } = require('../validate.js');
 
@@ -31,13 +33,18 @@ const CREATOR_ROOTS = new Set([...REQUIRED_TOP_LEVEL, ...OPTIONAL_TOP_LEVEL, 'un
  * Reduce a full GameState to the creator surface: keep creator roots only and
  * drop engine-derived quest progress triggers (the engine regenerates those
  * from each quest's completionCondition on save).
- * Returns { projected, droppedRoots, strippedTriggers }.
+ * Roots the engine renamed (e.g. triggers -> triggerDefinitions) are not
+ * creator roots any more, so they are dropped too, but reported separately in
+ * renamedRoots as { from, to } so push can refuse instead of losing them.
+ * Returns { projected, droppedRoots, renamedRoots, strippedTriggers }.
  */
 function projectToCreatorSurface(initialGameState) {
   const projected = {};
   const droppedRoots = [];
+  const renamedRoots = [];
   for (const [key, value] of Object.entries(initialGameState ?? {})) {
     if (CREATOR_ROOTS.has(key)) projected[key] = value;
+    else if (RENAMED_TOP_LEVEL[key]) renamedRoots.push({ from: key, to: RENAMED_TOP_LEVEL[key] });
     else droppedRoots.push(key);
   }
   // An empty draft holding pen is engine bookkeeping, not authored content; drafts
@@ -48,14 +55,12 @@ function projectToCreatorSurface(initialGameState) {
     delete projected.unassignedAreas;
   }
   let strippedTriggers = 0;
-  for (const section of ['triggers', 'questTriggers']) {
+  for (const section of ['triggerDefinitions', 'questTriggers']) {
     const root = projected[section];
     if (!root || typeof root !== 'object' || Array.isArray(root)) continue;
     const kept = {};
     for (const [id, trigger] of Object.entries(root)) {
-      const name = typeof trigger?.name === 'string' ? trigger.name : String(id);
-      if (String(id).startsWith(RESERVED_QUEST_PROGRESS_TRIGGER_PREFIX)
-          || name.startsWith(RESERVED_QUEST_PROGRESS_TRIGGER_PREFIX)) {
+      if (isGeneratedQuestProgress(id, trigger)) {
         strippedTriggers++;
         continue;
       }
@@ -66,7 +71,7 @@ function projectToCreatorSurface(initialGameState) {
   // Runtime fields the engine materializes on authored records never reach the
   // tabs: the engine strips them from creator input and re-stamps them on save,
   // so keeping them only invites agents to copy them into new records.
-  return { projected: stripEngineMaintained(projected), droppedRoots, strippedTriggers };
+  return { projected: stripEngineMaintained(projected), droppedRoots, renamedRoots, strippedTriggers };
 }
 
 // Nested fields the engine writes itself on every save. They are not authored

@@ -15,7 +15,8 @@ World lore entries are **specific discoverable knowledge** - facts, history, leg
 
 | Field | Requirement |
 |-------|-------------|
-| Object key | Unique Proper Case identifier describing the lore topic (e.g., "The Great Forgetting", "Ancient Bloodlines") |
+| Object key | The entry's entity ID (a fresh one from `node .claude/scripts/new-id.js` for a new entry) |
+| `name` | Unique Proper Case title describing the lore topic |
 | `text` | Self-contained, semantically rich paragraph (see format below) |
 
 ## Conditional Fields
@@ -83,6 +84,7 @@ The AI uses this for consistent behavior but won't reveal prematurely.
 
 ```typescript
 interface WorldLoreEntry {
+  name: string           // Topic title; the record's key is its entity ID
   text: string           // The lore content
   embeddingId?: string   // Reference to pre-computed embedding
 }
@@ -96,7 +98,14 @@ See [Species Consistency Rules](../species-rules.md) for the full requirements.
 
 ## Faction Lore
 
-When creating world lore for a **faction**, there must also be a corresponding Faction entry. The world lore key must match the faction key exactly. The `text` must be **identical** to the faction's `basicInfo` (same text, two retrieval pathways: semantic search for lore, exact key match for faction).
+When creating world lore for a **faction**, there must also be a corresponding Faction entry. The world lore entry's `name` must match the faction's `name` exactly (each has its own entity ID as its key). The `text` must be **identical** to the faction's `basicInfo` (same text, two retrieval pathways: semantic search for lore, direct lookup for the faction).
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
+- For faction lore, keep the entry's `name` equal to its faction's `name`: when renaming one, rename the other.
 
 ## Reference
 

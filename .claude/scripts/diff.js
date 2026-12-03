@@ -188,20 +188,26 @@ function reportSection(section, oldVal, newVal) {
     const oldColl = normalizeCollection(oldVal);
     const newColl = normalizeCollection(newVal);
     const { added, removed, changed } = collectionDiff(oldColl, newColl);
+    // Tabs are keyed by entity id; show each record as `Name (ID)`.
+    const label = (coll, key) => {
+      const rec = coll?.[key];
+      const name = rec && typeof rec === 'object' ? (rec.name || rec.title || rec.label) : undefined;
+      return name && name !== key ? `${name} (${key})` : key;
+    };
     if (added.length === 0 && removed.length === 0 && changed.length === 0) return false;
     const total = added.length + removed.length + changed.length;
     console.log(`\n=== ${section} === (${total} differ)`);
     if (added.length) {
       console.log(`  + added (${added.length}):`);
-      for (const name of added) console.log(`      ${name}`);
+      for (const key of added) console.log(`      ${label(newColl, key)}`);
     }
     if (removed.length) {
       console.log(`  - removed (${removed.length}):`);
-      for (const name of removed) console.log(`      ${name}`);
+      for (const key of removed) console.log(`      ${label(oldColl, key)}`);
     }
     if (changed.length) {
       console.log(`  ~ changed (${changed.length}):`);
-      for (const entry of changed) printChangedEntry(entry);
+      for (const entry of changed) printChangedEntry({ ...entry, name: label(newColl, entry.name) });
     }
     return true;
   }

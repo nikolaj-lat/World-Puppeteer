@@ -2,17 +2,17 @@
 
 Complete documentation for `tabs/premade-characters.json`.
 
-`premadeCharacters` is an **array**, not a keyed object. Display order matches array order in the character creation UI.
+`premadeCharacters` is an object keyed by entity ID. Display order in the character creation UI follows the order of its records (Voyage stores it as each record's `Order`).
 
 ## Schema
 
 ```typescript
 interface PremadeCharacter {
-  name: string                           // ✅ Character name + identifier
+  name: string                           // ✅ Character name; the record's key is its entity ID
   gender: string                         // ✅ Normalized to "male" | "female" | "non-binary"
   description: string                    // ✅ Short selection-UI blurb; also seeds turn-1 lore retrieval query
   attributes?: Record<string, number>    // ✅ Attribute values keyed by attribute name
-  traits?: string[]                      // ✅ Trait names from tabs/traits.json
+  traits?: string[]                      // ✅ Trait IDs from tabs/traits.json
   backstory?: string                     // ✅ Hand-written backstory; becomes the character's "Background" in every story turn. Falls back to description if absent
   portraitUrl?: string                   // ✅ Image URL for the character portrait (player generates if absent)
   portraitFocusX?: number                // ✅ Horizontal crop focus for an authored portrait. 0..100, defaults to 50 (centered). Generated portraits ignore it
@@ -22,7 +22,7 @@ interface PremadeCharacter {
   generatedAppearance?: string           // ✅ AI-written portrait-only appearance prompt from the character generator; gameplay-relevant appearance belongs in the background
   voiceTag?: string                      // ✅ Voice tag for speech synthesis when no worldVoiceId applies
   worldVoiceId?: string                  // ✅ Key from the world's worldVoices catalog; overrides the generic voiceTag pick. Works whether or not the voice is exposed in character creation
-  replacesNpc?: string                   // ✅ NPC name from tabs/npcs.json; NPC removed on selection
+  replacesNpc?: string                   // ✅ NPC ID from tabs/npcs.json; NPC removed on selection
 }
 ```
 
@@ -32,7 +32,9 @@ interface PremadeCharacter {
 
 ## Required When Customization Is Disabled
 
-When `characterCreationSettings.customizationEnabled` is `false`, players can only pick a premade, so the array must contain at least one entry and every premade must have a unique `name`.
+When `characterCreationSettings.customizationEnabled` is `false`, players can only pick a premade, so the section must contain at least one entry and every premade must have a unique `name`.
+
+`characterCreationSettings.premadeCustomizationEnabled` is a ✅ boolean the engine requires (since heroesVersion 37) alongside `customizationEnabled`; it governs whether a chosen premade can be customized before play.
 
 ## replacesNpc Behavior
 
@@ -75,7 +77,7 @@ The engine checks the selection against the world's `premadeCharacters`; a claim
 A `Player` record is built from the premade fields:
 - `name`, `gender` copy over directly; `gender` is normalized to `"male"`, `"female"`, or `"non-binary"`
 - `attributes` are applied to the base attribute map (falling back to defaults for any attribute not set); unknown attribute keys are silently ignored
-- `traits` are resolved against `tabs/traits.json` and applied via the normal trait application pipeline (stat modifiers, starting items, unlocked abilities); unknown trait names are silently skipped, and `excludedBy` mutual-exclusion rules are bypassed for premades (the engine sets traits directly, so normally-conflicting traits can coexist)
+- `traits` are resolved against `tabs/traits.json` and applied via the normal trait application pipeline (stat modifiers, starting items, unlocked abilities); unknown trait IDs are silently skipped, and `excludedBy` mutual-exclusion rules are bypassed for premades (the engine sets traits directly, so normally-conflicting traits can coexist)
 - `portraitUrl` is used as-is (skipped portrait-generation AI task)
 
 ### 3. How `description` and `backstory` reach the AI
@@ -124,6 +126,6 @@ The new player character is added to `gameState.characters` and appended to `par
 | Field | References |
 |-------|------------|
 | `attributes` keys | `attributeSettings.attributeNames` in `tabs/settings.json` |
-| `traits` | `tabs/traits.json` (trait names) |
-| `replacesNpc` | `tabs/npcs.json` (NPC name) |
+| `traits` | `tabs/traits.json` (trait IDs) |
+| `replacesNpc` | `tabs/npcs.json` (NPC ID) |
 | `worldVoiceId` | `worldVoices` keys in `tabs/settings.json` |

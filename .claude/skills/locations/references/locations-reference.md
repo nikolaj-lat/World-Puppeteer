@@ -6,7 +6,7 @@ Complete documentation for `tabs/locations.json`.
 
 ```typescript
 interface Location {
-  name: string                      // ✅ Display name, must match object key
+  name: string                      // ✅ Display name; the record's key is its entity ID
   basicInfo: string                 // ✅ Description of the location
   x: number                         // ✅ X coordinate on world map
   y: number                         // ✅ Y coordinate on world map
@@ -14,13 +14,14 @@ interface Location {
   region: string                    // ✅ Key from regions.json
   complexityType: ComplexityType    // ⚠️ 'simple' | 'complex' | 'wilderness'. Defaults to 'complex' if omitted
   detailType: 'basic' | 'detailed'  // ⚠️ Detail level - 'basic' triggers AI generation. Defaults to 'detailed' if omitted
-  areas?: Record<string, Area>      // ✅ Areas within location (for complex types)
+  areas?: Record<string, Area>      // ✅ Areas within location (for complex types), keyed by area entity ID
   factions?: string[]               // ✅ Keys from factions.json
   hiddenInfo?: string               // ✅ Secret information revealed through exploration
   visualTags?: string[]             // ✅ Visual metadata tags for the location
   images?: { establishingShot?: SceneImage }  // ✅ Establishing-shot image with its crop. When imageUrl is absent, the engine generates an image during play and saves it back; an existing image is never regenerated
   embeddingId?: string              // ✅ Reference to embeddings record
-  known?: boolean                   // ✅ Defaults to true; set false to hide at game start
+  initialKnown?: boolean            // ✅ true: known at game start. Omitted: starts unknown and counts as known once the party visits (per the V37 community wiki)
+  hidden?: boolean                  // ✅ Hidden-location flag; the location-hidden trigger effect sets or toggles it during play
   npcLevelRange?: { min: number, max: number }  // ✅ Optional level band for NPCs generated here. NPCs with no explicit level are rolled near party level, then clamped into this band. Takes priority over the region's band. NPCs with an explicit level ignore it
   visited?: boolean                 // ❌ Always false at creation
   lastVisitedTick?: number          // ❌ Always 0 at creation
@@ -51,9 +52,9 @@ Locations sit within half of `locationSettings.regionSize` of the region center 
 
 ```typescript
 interface Area {
-  name?: string         // Optional display label. The area's key remains its identity for paths, story starts, and NPC placement
+  name: string          // ✅ Display name. The area's key is its entity ID, used by paths, story starts, NPC placement and triggers
   description: string   // Brief description of the area
-  paths: string[]       // Connected area names (must be bidirectional)
+  paths: string[]       // IDs of connected areas in the same location (must be bidirectional)
   images?: { establishingShot?: SceneImage }  // Establishing-shot image with its crop (same shape as on the location). When imageUrl is absent, the engine generates an image during play and saves it back; an existing image is never regenerated
   visualTags?: string[] //  Engine-written cache of the tags used for the area's image prompt
 }
@@ -110,5 +111,6 @@ Generates: areas (with paths), hiddenInfo
 
 | Field | References |
 |-------|------------|
-| `region` | `tabs/regions.json` |
-| `factions` | `tabs/factions.json` |
+| `region` | Region ID in `tabs/regions.json` |
+| `factions` | Faction IDs in `tabs/factions.json` |
+| Location ID | `location-hidden`, `location-move`, `location-image` effects in `tabs/triggers.json` |

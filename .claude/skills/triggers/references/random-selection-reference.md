@@ -2,6 +2,8 @@
 
 A technique for random outcomes using area numbers as selection seeds.
 
+Keys and reference values in the JSON below are short placeholders. In tabs, every record and area key is an entity ID (fresh ones from `node .claude/scripts/new-id.js`), and every `party-area`, `locations` or `locationAreas` value holds the matching ID; only the area `name` carries the number.
+
 ## How It Works
 
 The game randomly assigns a `locationArea` from the story start's `locationAreas` array. This randomness can be "hijacked" to determine outcomes unrelated to physical location.

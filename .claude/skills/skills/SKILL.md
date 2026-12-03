@@ -13,7 +13,7 @@ Edit `tabs/skills.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `attribute` | Must reference a valid attribute from attributeSettings |
 | `type` | Skill category - must match a key in `skillTypeDifficultyBonus` from settings. Use `"combat"` for attack skills that should deal attribute-scaled damage (see type Categories) |
 | `description` | 3 sentences explaining what the skill does |
@@ -66,6 +66,12 @@ interface InventoryDefinition {
   quantity: number
 }
 ```
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

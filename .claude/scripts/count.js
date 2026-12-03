@@ -22,6 +22,18 @@ const fs = require('fs');
 const path = require('path');
 
 // Section character limits (from validation.md)
+// The value a section limit measures: itemSettings is measured without its
+// tiers, which have their own limit under 'itemSettings.tiers'.
+function sectionValue(config, section) {
+  if (section === 'itemSettings') {
+    if (!config.itemSettings) return undefined;
+    const { tiers, ...rest } = config.itemSettings;
+    return rest;
+  }
+  if (section === 'itemSettings.tiers') return config.itemSettings?.tiers;
+  return config[section];
+}
+
 const SECTION_LIMITS = {
   worldLore: 1_000_000,
   npcs: 2_000_000,
@@ -33,7 +45,9 @@ const SECTION_LIMITS = {
   realms: 100_000,
   traits: 1_750_000,
   traitCategories: 100_000,
+  // itemSettings excluding tiers; the tiers have their own limit
   itemSettings: 5_000,
+  'itemSettings.tiers': 200_000,
   gameModes: 100_000,
   nameFilterSettings: 150_000,
 };
@@ -198,9 +212,10 @@ function analyzeConfig(config) {
 
   // Section limits
   for (const [section, limit] of Object.entries(SECTION_LIMITS)) {
-    if (config[section] !== undefined) {
+    const value = sectionValue(config, section);
+    if (value !== undefined) {
       result.sections[section] = {
-        used: getJsonLength(config[section]),
+        used: getJsonLength(value),
         limit,
       };
     }
@@ -263,8 +278,8 @@ function analyzeConfig(config) {
     result.counts.storyStarts = { used: count, limit: COUNT_LIMITS.storyStarts };
   }
 
-  if (config.triggers) {
-    const triggerValues = Array.isArray(config.triggers) ? config.triggers : Object.values(config.triggers);
+  if (config.triggerDefinitions) {
+    const triggerValues = Array.isArray(config.triggerDefinitions) ? config.triggerDefinitions : Object.values(config.triggerDefinitions);
     const hasSemantic = (trigger) =>
       trigger.conditions && trigger.conditions.some((c) => c.type === 'story' || c.type === 'action');
     let semanticCount = 0;
@@ -300,8 +315,8 @@ function analyzeConfig(config) {
   }
 
   // Settings array count limits
-  if (Array.isArray(config.premadeCharacters)) {
-    result.counts.premadeCharacters = { used: config.premadeCharacters.length, limit: COUNT_LIMITS.premadeCharacters };
+  if (config.premadeCharacters && typeof config.premadeCharacters === 'object') {
+    result.counts.premadeCharacters = { used: Object.keys(config.premadeCharacters).length, limit: COUNT_LIMITS.premadeCharacters };
   }
   if (Array.isArray(config.itemSettings?.itemCategories)) {
     result.counts.itemCategories = { used: config.itemSettings.itemCategories.length, limit: COUNT_LIMITS.itemCategories };
@@ -352,9 +367,9 @@ function analyzeConfig(config) {
       }
     }
   }
-  (config.premadeCharacters ?? []).forEach((pc, i) => {
-    pushSettingsEntry(`premadeCharacters[${i}]`, getJsonLength(pc), SETTINGS_ENTRY_LIMITS.premadeCharacter);
-  });
+  for (const [id, pc] of Object.entries(config.premadeCharacters ?? {})) {
+    pushSettingsEntry(`premadeCharacters.${id}${pc?.name ? ` (${pc.name})` : ''}`, getJsonLength(pc), SETTINGS_ENTRY_LIMITS.premadeCharacter);
+  }
 
   // Entry-level analysis
   const analyzeEntries = (section, entries, limits) => {
@@ -516,14 +531,14 @@ function analyzeConfig(config) {
   }
 
   // Trigger analysis
-  if (config.triggers) {
-    const triggers = Array.isArray(config.triggers)
-      ? config.triggers
-      : Object.values(config.triggers);
+  if (config.triggerDefinitions) {
+    const triggers = Array.isArray(config.triggerDefinitions)
+      ? config.triggerDefinitions
+      : Object.values(config.triggerDefinitions);
 
     for (let i = 0; i < triggers.length; i++) {
       const trigger = triggers[i];
-      const triggerPath = Array.isArray(config.triggers) ? `triggers[${i}]` : `triggers.${i}`;
+      const triggerPath = Array.isArray(config.triggerDefinitions) ? `triggerDefinitions[${i}]` : `triggerDefinitions.${i}`;
 
       // Check trigger total size
       const triggerSize = JSON.stringify(trigger).length;

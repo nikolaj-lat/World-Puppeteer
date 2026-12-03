@@ -13,26 +13,21 @@ Edit `tabs/regions.json`.
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
+| `name` | Display name. The record's key is its entity ID, never the name |
 | `basicInfo` | One paragraph describing geography, climate, and atmosphere |
 | `x` | Integer grid coordinate - must be adjacent to other regions in the same realm |
 | `y` | Integer grid coordinate - must be adjacent to other regions in the same realm |
-| `realm` | Which realm this region belongs to |
+| `realm` | ID of the realm this region belongs to |
 | `images.map` | The region's map image: `{ crop: { focus: { x, y }, zoom }, imageUrl }`. `crop` (focus x/y and zoom) is required whenever the image object is present; `imageUrl` is optional. Focus x/y run 0..100 (50 = centered), zoom 100..300 (100 = no zoom); out-of-range values are clamped. When `imageUrl` is absent, the engine generates a map during play and saves it back; an existing map is never regenerated |
 
 ## Conditional Fields
 
 | Field | When to Include |
 |-------|-----------------|
-| `known` | Set to `false` to hide from map at game start. Omit or set `true` for visible by default |
+| `initialKnown` | Always set explicitly: `true` for regions known at game start, `false` for regions to discover. A region without it starts unknown |
 | `factions` | Only when region has dominant faction presence affecting the entire area |
 | `npcLevelRange` | `{ min, max }` band for NPCs generated anywhere in this region whose level you don't set explicitly. A location's own band overrides it. Use it to set a baseline difficulty for the whole region |
-
-## Never Include
-
-| Field | Reason |
-|-------|--------|
-| `hiddenInfo` | Unused field — region secrets belong in location or NPC entries instead |
+| `hiddenInfo` | Narrator-facing information and secrets about the region as a whole |
 
 ## basicInfo Format
 
@@ -84,7 +79,7 @@ interface Region {
   x: number
   y: number
   realm?: string
-  known?: boolean
+  initialKnown?: boolean
   hiddenInfo?: string
   factions?: string[]
   npcLevelRange?: { min: number; max: number }
@@ -96,6 +91,12 @@ interface SceneImage {
   imageUrl?: string
 }
 ```
+
+## Keys, References and Renaming
+
+- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
+- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
+- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

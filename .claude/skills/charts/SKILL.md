@@ -123,10 +123,10 @@ end
 
 ## Steps
 
-1. Read triggers file (default: `tabs/triggers.json`)
+1. Read triggers file (default: `tabs/triggers.json`; world triggers under `triggerDefinitions`, quest triggers under `questTriggers`)
 2. Categorize triggers by purpose (setup, selection, gameplay, context)
 3. Identify decision points and branching conditions
-4. Extract reference data (characters, locations, items) for sidebars
+4. Extract reference data (characters, locations, items) for sidebars. Condition and effect values hold entity IDs: label them with the referenced record's `name` from the tabs (`node .claude/scripts/find-id.js [ID]` resolves one)
 5. Build flowchart with labeled subgraphs
 6. Connect sections with meaningful flow
 7. Write to `stuff/trigger-chart.html`
