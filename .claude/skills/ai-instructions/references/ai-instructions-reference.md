@@ -65,7 +65,7 @@ aiInstructions: {
 | `generateEncounters` | `custom` |
 | `ItemGenerationAndUsage` | `custom` |
 | `summarization` | `custom` |
-| `generateLearnedAbilities` | `custom` |
+| `generateLearnedAbilities` | `ability_tier`, `custom` |
 
 Keys are case-sensitive and must match exactly. Setting an editable key to `""` blanks that section rather than restoring the default. Keys that collide with an engine-owned section name are stripped on save; any other key is appended as a custom section.
 
@@ -200,19 +200,19 @@ Generates NPC intent decisions for what NPCs do on their turns.
 
 ### generateNewNPC
 
-Generates new NPCs dynamically during gameplay.
+Generates new NPCs dynamically during gameplay. Its built-in sections are engine-owned and none is editable; `custom` and named keys are appended after them.
 
 ### ItemGenerationAndUsage
 
-World-specific guidance on items — how they are discovered, generated, obtained, used, consumed, equipped, transformed, and removed. Appended to the engine's item-update and item-definition prompts so the AI honors the world's economy, magic system, and item conventions when handling player inventory and creating new items mid-game. Custom-only.
+World-specific guidance on items — how they are discovered, generated, obtained, used, consumed, equipped, transformed, and removed. Appended to the engine's item-update and item-definition prompts so the AI honors the world's economy, magic system, and item conventions when handling player inventory and creating new items mid-game. No built-in sections; add `custom` and/or your own named keys.
 
 ### summarization
 
-Condenses past story into the running summary the narrator reads. Custom-only; use it to name what must never be dropped from summaries (standing oaths, faction standing, unresolved debts).
+Condenses past story into the running summary the narrator reads. No built-in sections; add `custom` and/or your own named keys to name what must never be dropped from summaries (standing oaths, faction standing, unresolved debts). Voyage puts `World-Specific Summary Instructions:` in front of each value.
 
 ### generateLearnedAbilities
 
-Defines abilities characters learn mid-game. Custom-only; use it for world rules on what can be learned and how learned abilities should be named and scoped.
+Defines abilities characters learn mid-game. One editable built-in section, `ability_tier`: how the AI picks a tier from `abilityTiers.tiers` for a newly learned ability (the tier sets its cooldown and bonus). Add `custom` and/or your own named keys for world rules on what can be learned and how learned abilities should be named and scoped.
 
 ## storySettings
 

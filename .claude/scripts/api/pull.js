@@ -28,7 +28,7 @@
 
 const { execFileSync } = require('child_process');
 const path = require('path');
-const { apiRequest, canonicalJson, fetchModScope, formatScopeEntry, loadState, saveState, sha256, PROJECT_ROOT } = require('./shared');
+const { apiRequest, canonicalJson, fetchModScope, formatScopeEntry, orderedJson, loadState, saveState, sha256, PROJECT_ROOT } = require('./shared');
 const { backupMergedTabs, mergeTabs, projectToCreatorSurface, splitIntoTabs, tabsAreEmpty } = require('./tabs');
 
 // Accepts a bare shortId or a pasted world/mod/studio link and returns the shortId.
@@ -82,13 +82,21 @@ async function main() {
   const { projected: remoteState, droppedRoots, strippedTriggers } = projectToCreatorSurface(world.initialGameState);
   const remoteHash = sha256(canonicalJson(remoteState));
   const localIsEmpty = tabsAreEmpty();
-  const localHash = localIsEmpty ? null : sha256(canonicalJson(projectToCreatorSurface(mergeTabs()).projected));
+  const localProjected = localIsEmpty ? null : projectToCreatorSurface(mergeTabs()).projected;
+  const localHash = localIsEmpty ? null : sha256(canonicalJson(localProjected));
+  // canonicalJson sorts keys, so an order-only change (e.g. story starts
+  // reordered in Studio) hashes identically. Compare stored order too.
+  const orderMatches = !localIsEmpty && orderedJson(localProjected) === orderedJson(remoteState);
 
-  if (localHash === remoteHash) {
-    saveState({ shortId, kind, lastSyncedAt: new Date().toISOString(), lastSyncedHash: remoteHash });
+  if (localHash === remoteHash && orderMatches) {
+    saveState({ shortId, kind, lastSyncedAt: new Date().toISOString(), lastSyncedHash: remoteHash, lastSyncedOrderHash: sha256(orderedJson(remoteState)) });
     console.log(`In sync with ${label}. Nothing changed.`);
     if (kind === 'mod') await printModScope(shortId);
     return;
+  }
+
+  if (localHash === remoteHash && !orderMatches) {
+    console.log('Content matches Voyage but key order differs (e.g. story start order); rewriting tabs to match.');
   }
 
   if (!localIsEmpty) {
@@ -98,7 +106,7 @@ async function main() {
 
   splitIntoTabs(remoteState);
   execFileSync('node', [path.join(__dirname, '..', 'build.js')], { cwd: PROJECT_ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
-  saveState({ shortId, kind, lastSyncedAt: new Date().toISOString(), lastSyncedHash: remoteHash });
+  saveState({ shortId, kind, lastSyncedAt: new Date().toISOString(), lastSyncedHash: remoteHash, lastSyncedOrderHash: sha256(orderedJson(remoteState)) });
   console.log(`Pulled ${label} into tabs/ and rebuilt config.json.`);
   if (droppedRoots.length > 0) {
     console.log(`Left on the server (runtime/system state, preserved by push): ${droppedRoots.join(', ')}`);

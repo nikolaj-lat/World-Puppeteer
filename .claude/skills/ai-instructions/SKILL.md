@@ -108,7 +108,7 @@ When `.creator-api.json` has `"kind": "mod"`, the Approach above does not apply.
     "generateEncounters": { "custom": "..." },
     "ItemGenerationAndUsage": { "custom": "..." },
     "summarization": { "custom": "..." },
-    "generateLearnedAbilities": { "custom": "..." }
+    "generateLearnedAbilities": { "ability_tier": "...", "custom": "..." }
   },
   "narratorStyle": "..."
 }
@@ -134,13 +134,15 @@ When `.creator-api.json` has `"kind": "mod"`, the Approach above does not apply.
 | `generateEncounters` | `custom` |
 | `ItemGenerationAndUsage` | `custom` |
 | `summarization` | `custom` |
-| `generateLearnedAbilities` | `custom` |
+| `generateLearnedAbilities` | `ability_tier`, `custom` |
 
 Add any other key to a task to append additional guidance after the built-in sections. Three rules govern how a key is applied:
 
 1. **Editable key set** replaces that built-in section with your text.
 2. **Editable key set to `""`** blanks the section entirely. It no longer falls back to the default, so use `""` (not a single space) when you want a built-in section gone. An undefined key keeps the default.
 3. **Key matching a reserved engine section** (one the engine writes itself and does not list above) is stripped on save and never reaches the prompt. If a custom key disappears after saving, it collided with a reserved name: pick a different key name.
+
+Prefer one named key per distinct concern over a single crowded `custom` section: the length limit applies to each key separately. Key names never reach the prompt. Only the values do, appended after the built-in sections in key order, so start a value with its own heading if the model should see one. `summarization` is the exception: Voyage puts `World-Specific Summary Instructions:` in front of every value there, so a heading of your own would be doubled.
 
 For `generateCharacterBackground`, note that `prompt` now produces a portrait-only `appearance` (what the image generator needs); anything about appearance that matters in play belongs in the background text.
 
@@ -155,7 +157,7 @@ The `impact` section is editable: it guides how the AI rates an action's impact,
 
 ## NPC chat tasks
 
-Players can open a direct chat with a scene NPC. Three tasks power it: `generateDialogue` (the NPC's chat replies, editable key `Style, Tone, and Length`), `generateConversationStarters` (the two suggested openers shown when a chat begins, editable key `Conversation Starter Guidance`), and `generateNpcChatSummary` (the summary spliced into the story when a chat ends, editable key `Summary Guidance`). These merge per section like every other task, so only the listed keys plus `custom` persist on save. See the reference for details.
+Players can open a direct chat with a scene NPC. Three tasks power it: `generateDialogue` (the NPC's chat replies, editable key `Style, Tone, and Length`), `generateConversationStarters` (the two suggested openers shown when a chat begins, editable key `Conversation Starter Guidance`), and `generateNpcChatSummary` (the summary spliced into the story when a chat ends, editable key `Summary Guidance`). These merge per section like every other task. See the reference for details.
 
 ## generateNPCIntents
 
@@ -171,11 +173,11 @@ Controls how NPC state changes are applied after each turn. Three sections are e
 
 ## generateNewNPC
 
-Controls dynamic NPC generation during gameplay. Custom-only — use for world-specific guidance on what kinds of NPCs the engine should create on the fly.
+Controls dynamic NPC generation during gameplay. Its built-in sections are engine-owned and can't be edited; add `custom` and/or your own named keys for world-specific guidance on what kinds of NPCs the engine should create on the fly.
 
 ## ItemGenerationAndUsage
 
-World-specific guidance on how items are discovered, generated, obtained, used, consumed, equipped, transformed, and removed. Appended to the engine's item-update and item-definition prompts so the AI honors the world's economy and item rules. Custom-only.
+World-specific guidance on how items are discovered, generated, obtained, used, consumed, equipped, transformed, and removed. Appended to the engine's item-update and item-definition prompts so the AI honors the world's economy and item rules. No built-in sections; add `custom` and/or your own named keys.
 
 ## narratorStyle
 
