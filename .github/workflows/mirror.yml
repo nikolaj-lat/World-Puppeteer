@@ -1,0 +1,32 @@
+name: mirror
+
+on:
+  push:
+    branches: [main]
+
+concurrency: mirror
+
+jobs:
+  mirror:
+    if: github.repository_owner == 'nikolaj-lat'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          KEY: ${{ secrets.STAGING_DEPLOY_KEY }}
+          REPO: ${{ secrets.STAGING_REPO }}
+          TOKEN: ${{ secrets.PUBLIC_PUSH_TOKEN }}
+        run: |
+          if [ "$GITHUB_REPOSITORY" = nikolaj-lat/World-Puppeteer ]; then
+            printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+            chmod 600 "$RUNNER_TEMP/key"
+            export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/key -o StrictHostKeyChecking=accept-new"
+            url="git@github.com:$REPO.git"
+          else
+            url="https://x-access-token:$TOKEN@github.com/nikolaj-lat/World-Puppeteer.git"
+          fi
+          git fetch -q "$url" main
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD || git push -q "$url" "$GITHUB_SHA:refs/heads/main"
