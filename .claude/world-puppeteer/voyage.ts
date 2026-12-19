@@ -8,6 +8,11 @@ export type Surface = { entities: Record<string, Record<string, Data>>; roots: R
 
 export const generated = (id: string) => id.startsWith('__generated_quest_progress__/')
 
+const orphaned = (entity: { components?: Data }, ours: Surface) =>
+  (((entity.components?.QuestTrigger as Data | undefined)?.effects ?? []) as Data[]).some(
+    (e) => e.type === 'quest-progress' && !ours.entities[e.questId as string]?.Quest
+  )
+
 export function surface(world: World, state: Data): Surface {
   const out: Surface = { entities: {}, roots: {} }
   for (const [id, entity] of Object.entries((state.entities ?? {}) as Record<string, { components?: Data }>)) {
@@ -58,7 +63,8 @@ export function overlay(world: World, remote: Data, ours: Surface, synced?: bool
   next.entities = entities
   const owned = world.components.filter((c) => !c.world)
   for (const [id, entity] of Object.entries(entities))
-    if (!generated(id) && !ours.entities[id] && owned.some((c) => entity.components?.[c.name] !== undefined)) delete entities[id]
+    if ((!generated(id) || orphaned(entity, ours)) && !ours.entities[id] && owned.some((c) => entity.components?.[c.name] !== undefined))
+      delete entities[id]
   for (const [id, comps] of Object.entries(ours.entities)) {
     const entity = entities[id] ?? { id, components: owned.some((c) => c.definition && comps[c.name]) ? { Template: {} } : {} }
     entities[id] = entity

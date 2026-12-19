@@ -59,6 +59,6 @@ TypeScript files carry no comments. Anything in the code that looks wrong but is
 
 - **`api`, If-Match:** compression layers can weaken the ETag (`W/"…"`), but the API's If-Match only accepts the quoted revision, so the `W/` is stripped.
 - **`api`, idempotency key:** an exact retry must reuse its key; a new key would count as a second request.
-- **`generated`:** Voyage's engine writes quest progress triggers under ids starting `__generated_quest_progress__/` and regenerates them itself. They aren't creator content and their ids aren't single path segments, so `surface` leaves them out of the world and `overlay` keeps Voyage's copy untouched on push.
+- **`generated`:** Voyage's engine writes quest progress triggers under ids starting `__generated_quest_progress__/` and regenerates them itself. They aren't creator content and their ids aren't single path segments, so `surface` leaves them out of the world and `overlay` keeps Voyage's copy untouched on push while the quest it progresses is still in the world, and deletes it once that quest is gone.
 - **`overlay`, optional settings:** a world that was never synced lacks Voyage's optional settings only because it was made here, so the push keeps Voyage's; once synced, a missing one was removed and the push removes it.
 - **`merge`:** keys the schema doesn't know (runtime, embeddings) and Voyage's empty collections are kept from the server copy.
