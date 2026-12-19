@@ -459,8 +459,8 @@ export interface Traits {
   traits: string[]
 }
 
-export interface QuestTrigger extends Definition, CountWhere<'conditions.type', 'story' | 'action', 500, 4000> {
-  name: string
+export interface QuestTrigger extends Requires<'Name', 'alpha'>, Definition, CountWhere<'conditions.type', 'story' | 'action', 500, 4000> {
+  name: Only<'production' | 'beta', string>
   conditions: Count<Condition[], 5>
   effects: Count<Effects, 10>
   definitionId?: string
@@ -471,8 +471,8 @@ export interface QuestTrigger extends Definition, CountWhere<'conditions.type', 
   phase?: 'planning' | 'state'
 }
 
-export interface TriggerDefinition extends CountWhere<'conditions.type', 'story' | 'action', 500, 4000> {
-  name: string
+export interface TriggerDefinition extends Requires<'Name', 'alpha'>, CountWhere<'conditions.type', 'story' | 'action', 500, 4000> {
+  name: Only<'production' | 'beta', string>
   conditions: Count<Condition[], 5>
   effects: Count<Effects, 10>
   script?: string
