@@ -85,7 +85,7 @@ Each entry of `ItemSettings.tiers`:
 |-------|---|-------|
 | `initialMaximumPicks` | ⚠️ | Most bonus picks a newly generated equippable item of this tier can carry. When omitted: 2 for a tier with id `artisan`, 3 for `special`, 4 for `legendary`, otherwise 1 |
 | `refinedMaximumPicks` | ✅ | Turns on refinement for this tier: an owned equippable item can gain one bonus pick at a time through play, up to this total, with at most two picks per bonus type. At least `initialMaximumPicks`. Needs `generationAllowed` and tier generation on. Omitted = no refinement |
-| `allowedBonuses` | ✅ | Optional allow-list of `{ type, variable, min?, max? }`. Generated and refined bonuses must match an entry's type and target, with a per-pick value inside `min`/`max` when set. `variable` follows the item bonus rules: a Resource id, a Skill id, an attribute name, or `damage` / `armor` |
+| `allowedBonuses` | ✅ | Optional allow-list of at most 100 `{ type, variable, min?, max? }`, `max` no lower than `min`. Generated and refined bonuses must match an entry's type and target, with a per-pick value inside `min`/`max` when set. `variable` follows the item bonus rules: a Resource id, a Skill id, an attribute name, or `damage` / `armor` |
 
 A pick is one bonus entry; the engine merges picks with the same type and target into one entry and records the count in the bonus's `pickCount`. Bonuses that don't fit the policy are dropped from generated items. Non-equippable items get no bonuses. Authored items keep exactly what the creator wrote.
 

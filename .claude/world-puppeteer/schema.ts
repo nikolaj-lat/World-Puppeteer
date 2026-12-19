@@ -623,7 +623,7 @@ export interface LocationSettings extends World {
   regionMapBorderFeatheringEnabled?: boolean
 }
 
-export interface ItemSettings extends World {
+export interface ItemSettings extends World, Size<5000, 'tiers'> {
   currencyName: MaxLength<64>
   itemCategories: Count<MaxLength<60>[], 40>
   itemSlots: Count<{ slot: MaxLength<64>; category: Taxonomy<'ItemSettings.itemCategories', 60>; quantity: number }[], 60>
@@ -642,13 +642,16 @@ export interface ItemSettings extends World {
         valueRange: { min: Int<Min<0>>; max: Int<AtLeast<'min'>> }
         bonusPolicy?: {
           initialMaximumPicks?: Int<Min<0>>
-          refinedMaximumPicks?: Int<Min<0>>
-          allowedBonuses?: (
-            | { type: 'resource'; variable: RefTo<'Resource'>; min?: number; max?: number }
-            | { type: 'skill'; variable: RefTo<'Skill'>; min?: number; max?: number }
-            | { type: 'stat'; variable: 'damage' | 'armor'; min?: number; max?: number }
-            | { type: 'attribute'; variable: RefTo<'AttributeSettings.attributeNames'>; min?: number; max?: number }
-          )[]
+          refinedMaximumPicks?: Int<AtLeast<'initialMaximumPicks', Min<0>>>
+          allowedBonuses?: Count<
+            (
+              | { type: 'resource'; variable: RefTo<'Resource'>; min?: number; max?: AtLeast<'min'> }
+              | { type: 'skill'; variable: RefTo<'Skill'>; min?: number; max?: AtLeast<'min'> }
+              | { type: 'stat'; variable: 'damage' | 'armor'; min?: number; max?: AtLeast<'min'> }
+              | { type: 'attribute'; variable: RefTo<'AttributeSettings.attributeNames'>; min?: number; max?: AtLeast<'min'> }
+            )[],
+            100
+          >
         }
       }
     >,
@@ -1015,7 +1018,7 @@ type Effect =
       target?: 'allPlayers' | 'satisfyingPlayers'
       type: 'player-abilities'
       operator: 'add' | 'remove'
-      value: JsonLength<MaxLength<100>>
+      value: RefTo<'Ability'>
     }
   | {
       target?: 'allPlayers' | 'satisfyingPlayers'

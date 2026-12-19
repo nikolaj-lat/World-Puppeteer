@@ -108,6 +108,7 @@
       "party-realm": ["moves the party to", "is where the party is moved by"],
       "party-region": ["moves the party to", "is where the party is moved by"],
       "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "player-abilities": ["gives or removes the ability", "is given or removed by"],
       "quest-accept": ["makes the party accept the quest", "is accepted through"],
       "quest-init": ["makes available the quest", "is made available by"],
       "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
@@ -187,6 +188,7 @@
       "party-realm": ["moves the party to", "is where the party is moved by"],
       "party-region": ["moves the party to", "is where the party is moved by"],
       "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "player-abilities": ["gives or removes the ability", "is given or removed by"],
       "quest-accept": ["makes the party accept the quest", "is accepted through"],
       "quest-init": ["makes available the quest", "is made available by"],
       "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
@@ -253,6 +255,7 @@
       "party-realm": ["moves the party to", "is where the party is moved by"],
       "party-region": ["moves the party to", "is where the party is moved by"],
       "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "player-abilities": ["gives or removes the ability", "is given or removed by"],
       "quest-accept": ["makes the party accept the quest", "is accepted through"],
       "quest-init": ["makes available the quest", "is made available by"],
       "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
@@ -357,6 +360,7 @@
       "party-realm": ["moves the party to", "is where the party is moved by"],
       "party-region": ["moves the party to", "is where the party is moved by"],
       "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "player-abilities": ["gives or removes the ability", "is given or removed by"],
       "quest-accept": ["makes the party accept the quest", "is accepted through"],
       "quest-init": ["makes available the quest", "is made available by"],
       "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
@@ -483,6 +487,7 @@
       "party-realm": ["moves the party to", "is where the party is moved by"],
       "party-region": ["moves the party to", "is where the party is moved by"],
       "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "player-abilities": ["gives or removes the ability", "is given or removed by"],
       "quest-accept": ["makes the party accept the quest", "is accepted through"],
       "quest-init": ["makes available the quest", "is made available by"],
       "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
