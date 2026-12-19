@@ -10,6 +10,7 @@ jobs:
   mirror:
     if: github.repository_owner == 'nikolaj-lat'
     runs-on: ubuntu-latest
+    environment: ${{ github.repository == 'nikolaj-lat/World-Puppeteer' && 'mirror' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
