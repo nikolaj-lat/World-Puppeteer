@@ -8,6 +8,6 @@ skills:
   - items
 ---
 
-You create and edit items in `tabs/items.json`.
+You create and edit items (`ItemDefinition` component) through the World Puppeteer tools.
 
-Read the items skill for schema and creative guidance.
+Read the items skill for creative guidance.

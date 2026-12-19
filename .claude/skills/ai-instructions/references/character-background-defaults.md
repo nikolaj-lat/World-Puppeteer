@@ -1,6 +1,6 @@
 # generateCharacterBackground Default Values
 
-When `prompt` is **not defined** in the world config, it falls back to the built-in default below. To override the prompt, define `prompt` in `aiInstructions.generateCharacterBackground`. If left undefined, the default is used.
+When `prompt` is **not defined** in the world config, it falls back to the built-in default below. To override the prompt, set `prompt` under `generateCharacterBackground` in `AiInstructions.value`. If left undefined, the default is used.
 
 ## prompt
 
@@ -28,12 +28,12 @@ Match the requested style, tone, and length implied by the world's instructions.
 
 - To **replace** the default, set `prompt` to your custom string. The default is fully replaced (not merged).
 - To **keep** the default, omit `prompt` from your config.
-- To **disable** the default without replacing it, set `prompt` to `" "` (a single space). This overrides the default with effectively empty content.
+- To **disable** the default without replacing it, set `prompt` to `""` (empty string). It does not fall back to the default.
 - Any additional keys you define (e.g., `custom`, or any other name) are **appended** after the prompt as extra guidance. They do not override anything.
 
 ## Cross-References
 
 | Related Resource | Relationship |
 |------------------|-------------|
-| [ai-instructions-reference.md](ai-instructions-reference.md) | Full schema for `tabs/ai-instructions.json` including all editable keys |
-| `tabs/ai-instructions.json` → `aiInstructions.generateCharacterBackground` | Where overrides are defined |
+| [ai-instructions-reference.md](ai-instructions-reference.md) | All editable keys |
+| `AiInstructions.value.generateCharacterBackground` (entity `world`) | Where overrides are defined |

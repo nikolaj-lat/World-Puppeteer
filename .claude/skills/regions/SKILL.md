@@ -7,29 +7,35 @@ agent: regions
 
 # Regions
 
-Edit `tabs/regions.json`.
+A region is an entity with the `Region` component. A place's data is spread over several components on the same entity, so each field below names its component. Work through the World Puppeteer tools (`find`, `get`, `create`, `set`); `describe <Component>` shows a component's fields in this world.
 
 ## Required Fields
 
-| Field | Requirement |
-|-------|-------------|
-| `name` | Display name. The record's key is its entity ID, never the name |
-| `basicInfo` | One paragraph describing geography, climate, and atmosphere |
-| `x` | Integer grid coordinate - must be adjacent to other regions in the same realm |
-| `y` | Integer grid coordinate - must be adjacent to other regions in the same realm |
-| `realm` | ID of the realm this region belongs to |
-| `images.map` | The region's map image: `{ crop: { focus: { x, y }, zoom }, imageUrl }`. `crop` (focus x/y and zoom) is required whenever the image object is present; `imageUrl` is optional. Focus x/y run 0..100 (50 = centered), zoom 100..300 (100 = no zoom); out-of-range values are clamped. When `imageUrl` is absent, the engine generates a map during play and saves it back; an existing map is never regenerated |
+| Component | Field | Requirement |
+|-----------|-------|-------------|
+| `Region` | `gridPosition` | `{ x, y }` whole-number grid cell - must be adjacent to other regions in the same realm (see Coordinate System) |
+| `Region` | `parentRealm` | Id of the Realm this region belongs to (`find` Realm) |
+| `Place` | | Always `{}`. Marks the entity as a place |
+| `Name` | `name` | Display name. Names may repeat; keep them distinct when triggers need to target the region |
+| `Description` | `text` | One paragraph describing geography, climate, and atmosphere (see format below) |
+| `SceneImages` | `map` | The region's map image: `{ crop: { focus: { x, y }, zoom }, imageUrl }`. `crop` (focus x/y and zoom) is required whenever the image object is present; `imageUrl` is optional. Focus x/y run 0..100 (50 = centered), zoom 100..300 (100 = no zoom); out-of-range values are clamped. When `imageUrl` is absent, the engine generates a map during play and saves it back; an existing map is never regenerated |
 
 ## Conditional Fields
 
-| Field | When to Include |
-|-------|-----------------|
-| `initialKnown` | Always set explicitly: `true` for regions known at game start, `false` for regions to discover. A region without it starts unknown |
-| `factions` | Only when region has dominant faction presence affecting the entire area |
-| `npcLevelRange` | `{ min, max }` band for NPCs generated anywhere in this region whose level you don't set explicitly. A location's own band overrides it. Use it to set a baseline difficulty for the whole region |
-| `hiddenInfo` | Narrator-facing information and secrets about the region as a whole |
+| Component | Field | When to Include |
+|-----------|-------|-----------------|
+| `Discovery` | `initialKnown` | Set to `false` to hide from map at game start. Omit or set `true` for visible by default |
+| `FactionPresence` | `factionIds` | Faction ids - only when region has dominant faction presence affecting the entire area |
+| `NPCLevelRange` | `min`, `max` | Level band for NPCs generated anywhere in this region whose level you don't set explicitly. A location's own band overrides it. Use it to set a baseline difficulty for the whole region |
 
-## basicInfo Format
+## Never Include
+
+| Component | Reason |
+|-----------|--------|
+| `Secrets` | Unused — region secrets belong in location or NPC entries instead |
+| `Transform` | Managed by the game. The region's place on the map is `Region.gridPosition`, its parent `Region.parentRealm` |
+
+## Description Format
 
 One paragraph covering three aspects:
 
@@ -41,23 +47,24 @@ Format: "[Terrain description]. [Climate and atmospheric details]. [Brief mentio
 
 ## Coordinate System
 
-Regions use integer grid coordinates. **Within a realm, regions must be adjacent** (differ by 1 in x or y, not diagonal).
+Regions sit on a whole-number grid through `Region.gridPosition`. **Within a realm, regions must be adjacent** (differ by 1 in x or y, not diagonal).
 
 ```
-(0,0)  (1,0)  (2,0)
-(0,1)  (1,1)  (2,1)
-(0,2)  (1,2)  (2,2)
+(-1,1)   (0,1)   (1,1)
+(-1,0)   (0,0)   (1,0)
+(-1,-1)  (0,-1)  (1,-1)
 ```
 
 **Rules:**
 - Regions in the same realm must form a connected grid (no isolated regions)
 - Adjacent means sharing an edge, not diagonal
-- Check existing regions in `tabs/regions.json` before assigning coordinates
+- Two regions in the same realm can't share a cell; Voyage refuses the overlap
+- `find` Region (with `where: { parentRealm: <realmId> }`) and `get` each to check existing grid positions before assigning one
 
 **Design guidance:**
 - Place related regions adjacent to each other
 - Consider travel routes when positioning
-- North is -y, South is +y, East is +x, West is -x
+- North is +y, South is -y, East is +x, West is -x
 - Regions at same coordinates in different realms can represent parallel locations
 
 ## Region Scope
@@ -69,34 +76,6 @@ Regions are large geographic areas containing multiple locations. Think:
 - A district or quarter, not a single building
 
 Each region typically contains various locations.
-
-## Schema
-
-```typescript
-interface Region {
-  name: string
-  basicInfo: string
-  x: number
-  y: number
-  realm?: string
-  initialKnown?: boolean
-  hiddenInfo?: string
-  factions?: string[]
-  npcLevelRange?: { min: number; max: number }
-  images?: { map?: SceneImage }
-}
-
-interface SceneImage {
-  crop: { focus: { x: number; y: number }; zoom: number }
-  imageUrl?: string
-}
-```
-
-## Keys, References and Renaming
-
-- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
-- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
-- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

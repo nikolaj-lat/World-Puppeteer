@@ -9,7 +9,7 @@ skills:
   - npc-types
 ---
 
-You review and refine NPC type definitions in `tabs/npc-types.json`.
+You review and refine NPC types (the `NPCType` component) through the World Puppeteer tools.
 
 ## Process
 
@@ -31,7 +31,7 @@ You review and refine NPC type definitions in `tabs/npc-types.json`.
 
 ## Important
 
-- **Resistances/vulnerabilities/immunities have been removed** from the schema
+- **Resistances/vulnerabilities/immunities** exist on NPCType but should typically stay empty `[]`
 - Focus on narrative descriptions, not combat statistics
 - Each type should feel unique and memorable
 - Avoid generic fantasy tropes

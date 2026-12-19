@@ -8,14 +8,12 @@ skills:
   - triggers
 ---
 
-You create and edit triggers in `tabs/triggers.json`.
+You create and edit triggers (`TriggerDefinition`) through the World Puppeteer tools.
 
-Read the triggers skill for schema and creative guidance.
+Read the triggers skill for fields and creative guidance.
 
 ## Chaining
 
 If referenced entities don't exist, spawn agents in parallel:
 - `quest-init` effect value → **quests** agent
 - `quest-progress` questId → **quests** agent
-- `item-add` / `item-remove` item, `player-item` item → **items** agent
-- `player-abilities` value → **abilities** agent

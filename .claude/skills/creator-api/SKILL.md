@@ -1,56 +1,51 @@
 ---
 name: creator-api
-description: Sync the world with Voyage through the Creator API - pull, push, remote validation, official image uploads, moderation preflight. Use when asked to pull or push the world, upload images officially, check moderation, or diagnose remote validation results.
+description: Bring worlds between the stage and Voyage through the Creator API - create, link, pull, push, mods, remote validation, moderation preflight, importing an old tabs/ world or a world file. Use when asked to pull or push a world, link one, attach a mod, check moderation, import old tabs, or diagnose remote validation results.
 ---
 
 # Creator API
 
-World Puppeteer talks to Voyage's Creator API (alpha host, `/creator/v1`) for the single world pinned in `.creator-api.json` (project root, gitignored, machine-written; also holds the last-sync snapshot and the optional apiBase, remoteValidation, and usageGuard settings). The API key lives in `.claude/secrets.env`: never read, print, or reference that file; the client scripts handle it. Setup is in `SETUP.md` Step 5.
+The World Puppeteer tools talk to Voyage's Creator API for the active world, in the environment that world is set to (production unless the creator asked otherwise). The key lives in the secrets file under `.claude/`: never read, print, or reference it; the tools handle it. Setup is in `SETUP.md` Step 5.
 
-## Commands
+## Tools
 
-| Task | Command |
-|------|---------|
-| Pull the live draft into tabs | `node .claude/scripts/api/pull.js` |
-| First pull / pin a world (user gives a link or shortId) | `node .claude/scripts/api/pull.js <shortId-or-world-link>` |
-| Push report (validation + diff, no write) | `node .claude/scripts/api/push.js` |
-| Push for real (after human go-ahead) | `node .claude/scripts/api/push.js --confirm` |
-| Remote-validate on demand | `node .claude/scripts/api/remote-validate.js [--stage publish]` |
-| Fresh entity ids for new records | `node .claude/scripts/new-id.js [count]` |
-| Look up an id by name, or a name by id | `node .claude/scripts/find-id.js <name-or-id> [--section <section>] [--exact]` |
-| Moderation state / fresh run | `node .claude/scripts/api/moderation.js [--run]` |
-| Official image upload | `node .claude/skills/image-gen/scripts/upload-image.mjs -n <name> [-t TARGET] <file>` |
-| Paid AI image generation | `node .claude/scripts/api/generate-image.js --type npc --payload req.json` |
+| Task | Tool |
+|------|------|
+| New world, also on Voyage | `world` action `create` with `slug` and `title` |
+| Link the active world to an existing Voyage world | `world` action `link` with `link` (world link or shortId); moves nothing |
+| Bring Voyage's changes in | `pull` |
+| Push report (changes, discards, validation; writes nothing) | `push` |
+| Push for real | `push` with `confirm` set to the report's plan |
+| Voyage's validator (publish stage) | `validate` |
+| Moderation state / fresh run | `moderation` (`run: true` for a new check) |
+| Mods: attached, own, bookmarked | `mod` action `list` |
+| What a mod would change | `mod` action `preview` with `mod` (link or shortId) |
+| Attach or detach a mod | `mod` action `attach` / `detach`, then the push ceremony |
+| Import an old `tabs/` world, or a world JSON file | `import` (with `file` for a file), then again with `confirm` |
 
 ## Rules
 
-- Tabs are canonical. Pull never blocks: existing tabs are backed up to `config-backups/` automatically and the alert says where.
-- Pushing is a full replace. ALWAYS run the bare `push.js` first, relay its diff report (local changes plus any remote drift) to the human, and add `--confirm` only after their explicit go-ahead in chat.
-- A push 412 means the remote moved: pull, reconcile, push again. Never work around it.
-- World Puppeteer cannot publish or unpublish, by design. When moderation is clean, the human publishes in Voyage Studio.
-- Remote validation runs automatically in the edit hook and inside push.
-- Image uploads live in the image-gen skill's uploader and use the four sanctioned targets only (NPC_PORTRAIT default, AREA_IMAGE, LOCATION_IMAGE, REGION_MAP_IMAGE).
-- AI generation spends the paid plan's usage; the script prints usage first and honors the optional `usageGuard` threshold in the state file.
-- When the API's behavior is in doubt, fetch the live contract: `GET <apiBase>/agent-guide.md` and `GET <apiBase>/openapi.json`.
+- **A new world starts minimal**: only the settings the world format requires, at their emptiest. The settings agent fills them before the first push; Voyage's validator says what's still missing.
+- **Linking moves nothing.** After linking, the first sync decides the direction: for an existing Voyage world, `pull` (the world here takes Voyage's copy); for a world built here, `push` (Voyage's copy is replaced). When both sides already have content, the first pull or push says exactly what it replaces and waits for the creator's approval.
+- **After the first sync, pull and push merge.** Each side's changes since the last sync are kept, so the creator can edit in Voyage Studio and here at once. A field changed on both sides is a conflict: pull takes Voyage's version (this world's stays in history) and lists it; push keeps this world's version and lists Voyage's under discards.
+- **Pushing is a ceremony.** Call `push` bare, relay its report (every change, every discard, the Studio changes it keeps), and only after the creator's explicit go-ahead call it again with the plan. A new plan means a new report; never reuse an old one.
+- Push keeps everything on Voyage the database doesn't model (runtime state, embeddings, fields this environment doesn't have) and refuses while anything is left out because it doesn't fit the schema.
+- Every check runs at Voyage's publish stage, so a world that pushes clean also publishes clean. Each `create`, `set` and `remove` also returns, under `broke`, any validator error that edit introduced; under `unchecked`, why the validator couldn't run. Run `validate` once Voyage is reachable.
+- Voyage can't delete places or factions (realms, regions, locations, areas, factions) through the Creator API: a push that removes one is refused with "Name.name is managed by the game".
+- A 412 means Voyage changed between the report and the push: call `push` again for a fresh report. Never work around it.
+- **Environments share one draft.** Beta and alpha can upgrade a world past what production supports, after which production players can't open it. Switch a world's environment (`world` action `env`) only when the creator asks, and say what it means first. When a world is saved with an older engine than its environment, the push report carries an `upgrade` line: relay it with the rest, since confirming the push updates the world first. A `studio_version_mismatch` (saved with a newer engine than this environment) is the creator's decision: explain it, never retry around it.
+- Pull never loses anything: what doesn't fit the schema is reported and kept in history.
+- **Import** replaces the linked world's draft with the old `tabs/` document, or with a world JSON file someone shares (an old project file or a Voyage world document); Voyage converts it. Use a new world for it (`world create` with a title): a world that already has places or factions can't take it, since Voyage can't delete those. Report first, confirm only after the creator approves. Images the source links on other hosts are uploaded to Voyage on confirm (Voyage takes only its own); the report lists how many and any that can't come over. When Voyage would refuse the world as it is, the report lists why and import stops; the creator fixes the source. The source is never changed.
+- World Puppeteer cannot publish or unpublish, by design. When moderation is clean, the creator publishes in Voyage Studio.
+- **Mods** are layered in by Voyage when a push changes the world's mod list, and taken out again when one is detached. Preview first and tell the creator what it touches: a mod can change far more than its title suggests. Ask before suggesting one. A mod's content shows up locally after the push; whatever the creator edits there becomes theirs and stays when the mod goes, the rest stays the mod's.
+- Images: the image-gen skill (`generate`, `upload`, `image`).
+- When the API's behavior is in doubt, read the live contract: `https://api.aidungeon.com/creator/v1/agent-guide.md` and `openapi.json` beside it.
 
-## Entity IDs (V38)
+## Mod Worlds
 
-Voyage stores every record as an entity, `entities[id] = { id, components: { <Type>: record, Order?, Template? } }`, keyed by an immutable id. Tabs mirror that store: every section is keyed by entity id, the display `name` lives inside the record, and every reference holds an id. `.claude/scripts/api/entity-store.js` only wraps and unwraps records at the sync boundary (components, `Order`, area and objective children); it translates nothing. The `snapshot` key in `.creator-api.json` records the last sync: the version pair and every id with its name. Full mechanics are in [creator-api-reference.md](references/creator-api-reference.md).
+The session start says when the active world is itself a mod.
 
-- Never hand-edit `.creator-api.json`, entity ids, or the version fields (`heroesVersion`, `compatibilityRevision`).
-- A new record (areas and objectives included) takes a fresh 8-character id from `new-id.js` as its key, never its name. Legacy ids that equal old names stay valid because Voyage already holds them.
-- Rename a record by changing its `name`; its key never changes. Re-keying a record reads as a delete plus a create.
-- When showing an id to the creator, write `Name (ID)`.
-- Trigger scripts compare ids. In a `script`, reference a record by its id; the edit hook and push report a name used there as `wp_script_ref`.
-- Remote validation promotes the server's `game-state.invariant.invalid-reference` warnings to errors: such a reference names no stored id and is broken in play.
-
-| Refusal | Fix |
-|---------|-----|
-| `round-trip` mismatch on pull or push | The store holds a shape the layer does not carry losslessly; extend `entity-store.js` before syncing |
-| `unsupported component <Type>` | Teach `entity-store.js` the new component (its section and tab) before syncing |
-| `not an { id, components } entity` / `fields beside components` / `id ... differs from its key` | The server shape changed; re-read the live guide and adapt `entity-store.js` |
-| `new record ... needs an 8-character id` / `id equals its name` | Re-key the new record with an id from `new-id.js` |
-| `id ... is also used by` | Two records share a key; give the newer one a fresh id |
-| `id ... is a <Type> on Voyage, not a <Type>` | A record was keyed with another record's id; give it a fresh id |
-| `schema moved` | Pull first; the server's version fields changed |
-| `no last-sync snapshot in .creator-api.json` | Pull first |
+- A mod is the difference between its world and the blank template, and Voyage layers that difference onto every world that adds the mod. Its scope is what it already changes; a host world's own edits sit above it.
+- Work on a mod adds content: new records, and AI instructions in named sections. Default content stays as it is: changing it changes it in every host world that hasn't changed it itself, and deleting it deletes it from every host world.
+- A mod's push report lists its scope under `mod.scope`, and under `mod.warnings` every change outside the scope and every `custom` AI instructions edit. Warnings never block: put each one to the creator, and confirm only once they've agreed to it. Pushed changes join the scope, so the next report no longer warns about them.
+- Every agent gets the mod directive (CLAUDE.md, Instructing the Troupe).

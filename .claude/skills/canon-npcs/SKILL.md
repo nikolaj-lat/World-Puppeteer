@@ -5,7 +5,7 @@ description: Workflow for researching and adapting folklore/historical figures i
 
 # Canon NPCs
 
-Research folklore, yokai, mythology, and historical figures using web search, then write the four lore fields — `basicInfo`, `hiddenInfo`, `personality`, and `abilities` — directly onto existing NPC skeletons in `tabs/npcs.json`.
+Research folklore, yokai, mythology, and historical figures using web search, then write the four lore fields — `basicInfo`, `hiddenInfo`, `personality`, and `abilities` — directly onto existing NPC skeletons (entities with the `NPC` component) through the World Puppeteer tools.
 
 This is a self-contained workflow skill. It produces only the lore-rich fields that require deep research, writing them directly to existing NPC entries. All other NPC fields (tier, level, hpMax, location, etc.) must already exist on the skeleton or be set separately.
 
@@ -13,9 +13,9 @@ This is a self-contained workflow skill. It produces only the lore-rich fields t
 
 ### Phase 0: Context
 
-Before starting, read `tabs/world-background.json` to understand the world's setting, current crisis, tone, and core mechanics. Abilities and traits that seem extraordinary in folklore may be mundane in the world's system — verify before treating them as distinctive. This context shapes how research findings are adapted — especially hiddenInfo (relationship to the crisis) and ability framing.
+Before starting, read the world background (`StorySettings.worldBackground` in `.claude/worlds/<slug>/view/world.json`) to understand the world's setting, current crisis, tone, and core mechanics. Abilities and traits that seem extraordinary in folklore may be mundane in the world's system — verify before treating them as distinctive. This context shapes how research findings are adapted — especially hiddenInfo (relationship to the crisis) and ability framing.
 
-Before drafting any field, read completed NPC entries of the same or similar type in `tabs/npcs.json` to internalize the voice, sentence structure, vocabulary level, and formatting conventions already established. Match them.
+Before drafting any field, read completed NPCs of the same or similar type (`find NPC` with `where` on `type`, then their view files or `get`) to internalize the voice, sentence structure, vocabulary level, and formatting conventions already established. Match them.
 
 This instruction applies at every drafting point — not just at session start. Before drafting abilities, read abilities of the same type. Before drafting hiddenInfo, read hiddenInfo of batch-mates. Before customizing a shared ability description, check how existing NPCs of the same type have handled it. When in doubt about whether a convention exists, check before asking the user.
 
@@ -62,7 +62,7 @@ The combined output from all subagents must cover:
 
 #### Research File Setup
 
-Before launching subagents, create the research file `stuff/research/{npc-name}.md` with section headers for each agent:
+Before launching subagents, create the research file `.claude/worlds/<slug>/notes/research/{npc-name}.md` with section headers for each agent:
 
 ```markdown
 # Research: [NPC Name]
@@ -88,7 +88,7 @@ Include all of the following in each subagent's prompt:
 - For Japanese agents: explicit instruction to write all search queries in Japanese
 - For ability mining agents: explicit instruction to focus on folklore sources only, extracting every distinct power/capability/weakness with its source noted
 - Instruction to use `WebSearch` and `WebFetch`
-- **Instruction to write all findings to the research file** (`stuff/research/{npc-name}.md`) **by replacing the agent's assigned section header with the header + all findings using the Edit tool**. The agent must use the exact section header line (e.g., `## EN Lore`) as the `old_string` and replace it with the header followed by the full research content as `new_string`. This ensures each agent's Edit targets a unique string and concurrent writes do not conflict. If the Edit fails, the agent must re-read the file to get the current content, locate its section header in the updated file, and retry the Edit. Retry up to 3 times before giving up. Include the full file path and the exact section header text in the prompt.
+- **Instruction to write all findings to the research file** (`.claude/worlds/<slug>/notes/research/{npc-name}.md`) **by replacing the agent's assigned section header with the header + all findings using the Edit tool**. The agent must use the exact section header line (e.g., `## EN Lore`) as the `old_string` and replace it with the header followed by the full research content as `new_string`. This ensures each agent's Edit targets a unique string and concurrent writes do not conflict. If the Edit fails, the agent must re-read the file to get the current content, locate its section header in the updated file, and retry the Edit. Retry up to 3 times before giving up. Include the full file path and the exact section header text in the prompt.
 - Instruction to include source URLs for every finding and structure clearly with sub-headers
 - Instruction to note any conflicting accounts found
 - **Disambiguation warning**: If the figure shares a name or reading with another historical/legendary figure, explicitly warn the agent which figure to research and which to exclude. Include dates, titles, or parentage to distinguish them.
@@ -110,7 +110,7 @@ After all subagents return, synthesize their findings by:
 Between research completion and dossier presentation, use `AskUserQuestion` to resolve any creative decisions that emerged from the research. Examples:
 - Ambiguities in the skeleton or planning notes that affect how lore fields should be written
 - Whether to lean into a particular interpretation when sources conflict
-- How to handle the NPC's relationship to other NPCs already in the file
+- How to handle the NPC's relationship to other NPCs already in the world
 - Empty fields on the skeleton (e.g., empty `type`) that affect characterization
 
 Do NOT use free-text conversation for these questions — always use the `AskUserQuestion` tool so the user gets structured options.
@@ -126,7 +126,7 @@ Never invent concrete details that haven't been established — ask first via `A
 - **Lore that references other NPCs**: curses, abilities, backstory involving characters whose details haven't been locked. Keep references vague or ask to establish them.
 
 What you CAN draft without asking:
-- Ability descriptions adapted from the NPC's type (verbatim from npc-types.json) or from research findings
+- Ability descriptions adapted from the NPC's type (verbatim from its NPCType `description`) or from research findings
 - Fighting style that follows logically from approved abilities and personality
 - hiddenInfo structure and beats that use only already-established facts
 
@@ -195,7 +195,7 @@ Incorporate ALL user tweaks into the final version. Do not push back on creative
 
 ### Phase 4: Write
 
-After user approval, write the four lore fields directly onto the existing NPC skeleton in `tabs/npcs.json` using the `Edit` tool. The target NPC entry must already exist. **Always show the complete text to the user and receive explicit approval before writing to the file** — never write a field based on an assumed approval from an earlier draft.
+After user approval, write the four lore fields onto the existing NPC skeleton with `set` (versions from `get`). The target NPC must already exist. **Always show the complete text to the user and receive explicit approval before writing** — never write a field based on an assumed approval from an earlier draft.
 
 Fields must conform to the `npcs` skill format:
 - `basicInfo`: three-sentence structure
@@ -203,13 +203,13 @@ Fields must conform to the `npcs` skill format:
 - `abilities`: at least five abilities plus `\nfighting style:` summary
 - `hiddenInfo`: full paragraph with narrative depth and gameplay-useful information
 
-Do not modify any other fields on the NPC entry.
+Do not modify any other fields on the NPC.
 
 ## Field Format Rules
 
 ### basicInfo
 - **3 sentences**: role, appearance, dress. No lore, no family connections, no training lineage, no age.
-- **Read before drafting**: Before writing any basicInfo draft, read at least 10 existing basicInfo entries from npcs.json to internalize the exact sentence structure, vocabulary, and formatting. Do not draft from memory.
+- **Read before drafting**: Before writing any basicInfo draft, read at least 10 existing NPCs' basicInfo (the `review` tool lists them all) to internalize the exact sentence structure, vocabulary, and formatting. Do not draft from memory.
 - **Role must be current**: The first sentence describes the NPC's role at the world's date — not titles, positions, or accomplishments from later in their life.
 - **Role must use in-world terminology**: Use the NPC's actual title or position in the setting's language, not English translations.
 - **Appearance must be research-backed**: Do not invent facial features, body language, or physical details not attested in sources. If no physical description survives, use only build, hair, and eyes — do not fabricate distinguishing features.
@@ -240,24 +240,24 @@ Do not modify any other fields on the NPC entry.
 - **First mention**: Use the NPC's full name (with clan/family name) on first mention within a hiddenInfo paragraph. Subsequent mentions may use the short form.
 - **Numerals for ages only**: "18" not "eighteen" for ages. For other numbers use words: "two brothers," "three poems." For past events use unspecific but accurate relative time: "several years ago," "over two decades ago," "just a year prior," "a century ago."
 - For human characters, age is a must-have
-- **Reference world elements using the terminology from world-background.json** — not generic terms. If the world background names a specific institution, group, epidemic, war, or crisis, use that name.
+- **Reference world elements using the terminology from the world background** — not generic terms. If the world background names a specific institution, group, epidemic, war, or crisis, use that name.
 - **For batched NPCs, each hiddenInfo must reference the other NPCs in the batch** where relationships exist. Do not write an NPC's hiddenInfo in isolation from its batch-mates. When two batch-mates cover the same beat (e.g., their relationship, a shared activity), write each version from that NPC's personality — do not structurally clone one NPC's sentence and swap the nouns.
 - **Perspective anchoring**: When an NPC's story overlaps with another NPC who already has hiddenInfo, anchor overlapping content in the current NPC's experience — do not restate the other NPC's perspective. If NPC A is affected by NPC B's actions, describe what A perceives or experiences, not what B is doing.
 - End with the NPC's relationship to the current crisis
 - Go sentence by sentence through `AskUserQuestion` for approval — **present exactly one sentence per question, not multiple**. Never batch sentences even when confident they will be approved. When presenting sentence options, put the full sentence text in the option `label` or `description` so it is immediately visible — do not rely on `preview` fields that require interaction to reveal.
 - **Draft each sentence yourself** by inferring the natural order from existing NPCs of the same type — do not ask the user what beat to cover next. Present each drafted sentence via `AskUserQuestion` with Approve/Revise options. The user steers by revising, not by choosing topics.
 
-### voiceTags
+### voiceTag
 - Required field — don't assign without user input
 
 ### Portrait Workflow
-After lore fields are locked, follow the image-gen skill's Character Portrait Workflow. Key points:
+After lore fields are locked, generate the portrait with Voyage's `image` (the image-gen skill). When the creator asks for Gemini instead, follow the image-gen skill's Character Portrait Workflow. Key points:
 1. Curate basicInfo to visual-only description per the image-gen skill's keep/drop rules
 2. Present ALL personality trait keywords to the user via `AskUserQuestion` — do not pick for them
 3. Assemble the full prompt and show it to the user before generating
-4. Run image generation directly via Bash — never delegate to agents
-5. Show image and wait for user approval; use `-i` for touch-ups
-6. Once approved: upload via upload-image.mjs, write `portraitUrl`, clean up unpicked variants via cleanup-variants.mjs
+4. Run image generation directly with the `generate` tool — never delegate to agents
+5. Show the variants (`portraits`) and wait for user approval; pass the image as `inputs` to `generate` for touch-ups
+6. Once approved: `keep` the picked variant, `upload` it, and `set` the returned URL as `portraitUrl`
 
 ## Ability Adaptation Rules
 
@@ -277,8 +277,8 @@ Build ability sets one NPC at a time, in order, with user approval at each stage
 
 0. **Feat inventory**: Before proposing any abilities, compile every power, capability, trait, and weakness attested in the research into a numbered list, organized by source. Present this as a table or list in free text — not inside AskUserQuestion. This is analysis, not a decision point.
 1. **Feat-to-ability mapping**: Map each feat to a candidate ability (base, cross-discipline, or unique) in a table showing feat → ability → justification. Present uncovered feats explicitly. Use AskUserQuestion only after the full mapping is visible.
-2. **Base abilities**: List the NPC type's signature arts verbatim from npc-types.json. Confirm with the user which apply — not all base abilities suit every NPC of that type. Before presenting, read existing NPCs of the same type to check for customization conventions (e.g., type-specific flavor in the last sentence of a shared ability description).
-3. **Cross-discipline picks**: Draw from `tabs/skills.json`. Only pick skills that are attested in the NPC's folklore. Present the folklore evidence for each proposed pick. Do not pick Innate-type skills associated with other yōkai species — these are species-locked.
+2. **Base abilities**: List the NPC type's signature arts verbatim from its NPCType `description`. Confirm with the user which apply — not all base abilities suit every NPC of that type. Before presenting, read existing NPCs of the same type to check for customization conventions (e.g., type-specific flavor in the last sentence of a shared ability description).
+3. **Cross-discipline picks**: Draw from the world's Skills (`find Skill`). Only pick skills that are attested in the NPC's folklore. Present the folklore evidence for each proposed pick. Do not pick Innate-type skills associated with other yōkai species — these are species-locked.
 4. **Unique abilities**: Propose abilities that capture what is genuinely unique to this NPC and not already covered by base or cross-discipline picks. Each unique must be folklore-attested — name the source. Do not duplicate what a base ability already does.
 5. **Fighting style**: Draft only after all abilities are locked. Name every ability and show them working together. The fighting style must reflect the NPC's personality traits — not just mechanical synergy but *how this specific character* would use these abilities, given their temperament.
 

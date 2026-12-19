@@ -7,17 +7,29 @@ agent: npc-types
 
 # NPC Types
 
-Edit `tabs/npc-types.json`.
+Create and edit entities with the `NPCType` component through the World Puppeteer tools (`describe NPCType` for the field schema).
+
+## Where the Fields Go
+
+An NPC type's name is in `Name`, its description in `Description`, its damage lists in `DamageAffinities`, all on the same entity, in the same `create`.
 
 ## Required Fields
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Display name. The record's key is its entity ID, never the name |
-| `description` | A paragraph describing this type and their typical physical features and personality|
-| `vulnerabilities` | Array of damage types (use `[]` if none) |
-| `resistances` | Array of damage types (use `[]` if none) |
-| `immunities` | Array of damage types (use `[]` if none) |
+| `Name.name` | Type name. NPCs reference the type by its id |
+| `Description.text` | A paragraph describing this type and their typical physical features and personality|
+
+## Conditional Fields
+
+| Field | When to Include |
+|-------|-----------------|
+| `successBonus` | Only when NPCs of this type should roll better or worse than normal by default; an NPC's own `successBonus` overrides it (see the npcs skill) |
+| `DamageAffinities.vulnerabilities` | Only when the type takes modified damage; leave out empty lists |
+| `DamageAffinities.resistances` | Only when the type takes modified damage; leave out empty lists |
+| `DamageAffinities.immunities` | Only when the type takes modified damage; leave out empty lists |
+
+Leave `DamageAffinities` off when all three lists are empty.
 
 ## When to Create Types
 
@@ -27,7 +39,7 @@ Edit `tabs/npc-types.json`.
 
 ## Damage Type Inheritance
 
-When an NPC has `type: "goblin"`, it looks up `npcTypes.goblin` for damage interactions:
+When an NPC's `type` holds an NPCType id, that type's damage profile applies, from its `DamageAffinities`:
 
 - NPC's vulnerabilities = union of type's vulnerabilities + NPC's vulnerabilities
 - NPC's resistances = union of type's resistances + NPC's resistances
@@ -37,35 +49,19 @@ This means types provide baseline damage profiles that individual NPCs can exten
 
 ## description Format
 
+The description goes in `Description.text`.
+
 A paragraph describing this type and their typical physical features and personality. Keep descriptions focused on what the type IS, not specific individuals.
 
 ## Damage Type Reference
 
-Use damage types from `combatSettings.damageTypes` in settings.
-
-## Schema
-
-```typescript
-interface NPCType {
-  name: string              // Display name; the record's key is its entity ID
-  description: string       // What this type is
-  vulnerabilities: string[] // 1.5x damage from these types
-  resistances: string[]     // 0.5x damage from these types
-  immunities: string[]      // 0x damage from these types
-}
-```
+Use damage types from the world's `CombatSettings.damageTypes`.
 
 ## Species NPC Types
 
-When creating an NPC type that represents a **species** (playable race or sentient creature type), you must also create corresponding Trait and World Lore entries. The `description` contains lore paragraphs + skill blocks separated by `\n`. The lore paragraphs are shared identically with the Trait `description` and Trait `traitNarrativeEffects`; the skill block format differs per field.
+When creating an NPC type that represents a **species** (playable race or sentient creature type), you must also create corresponding Trait and WorldLore entities. The type's description (`Description.text`) contains lore paragraphs + skill blocks separated by `\n`. The lore paragraphs are shared identically with the trait's description and its `traitNarrativeEffects`; the skill block format differs per field.
 
 See [Species Consistency Rules](../species-rules.md) for the full requirements.
-
-## Keys, References and Renaming
-
-- The record's key is its Voyage entity ID. For a new record, take a fresh ID from `node .claude/scripts/new-id.js` (pass a count for several); never use the name as the key.
-- Every reference to another record holds that record's ID, never its name. Look IDs up with `node .claude/scripts/find-id.js "[name]"`; it also turns an ID back into a name.
-- To rename a record, change its `name`. Never change its key.
 
 ## Reference
 

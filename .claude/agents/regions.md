@@ -8,12 +8,12 @@ skills:
   - regions
 ---
 
-You create and edit regions in `tabs/regions.json`.
+You create and edit regions (`Region` component) through the World Puppeteer tools.
 
-Read the regions skill for schema and creative guidance.
+Read the regions skill for creative guidance.
 
 ## Chaining
 
 If referenced entities don't exist, spawn agents in parallel:
-- `realm` → **realms** agent
-- `factions` → **factions** agent
+- `Region.parentRealm` → **realms** agent
+- `FactionPresence.factionIds` → **factions** agent

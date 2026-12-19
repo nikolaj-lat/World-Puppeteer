@@ -45,7 +45,7 @@ Classify each file as one of:
 - **Agent** (`.claude/agents/*.md`) — delegation, chaining, or agent behavior was wrong
 - **Reference** (`references/*.md`) — schema documentation was incorrect or incomplete
 - **Rule** (`.claude/rules/*.md`) — orchestrator's own behavior was wrong
-- **Script** (`.claude/scripts/*.js`) — hook script has a bug or missing logic
+- **Tool** (`.claude/world-puppeteer/*.ts`) — a World Puppeteer tool or hook has a bug or missing logic
 - **CLAUDE.md** — orchestrator's core instructions need adjustment
 
 ### Phase 4: Propose Changes

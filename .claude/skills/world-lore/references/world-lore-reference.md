@@ -1,34 +1,23 @@
 # World Lore Reference
 
-Complete documentation for `tabs/world-lore.json`.
+Complete documentation for world lore entities: an entity with the `WorldLore` component, its title and text in other components on the same entity. `describe <Component>` gives each component's exact fields in this world.
 
-## Schema
+## WorldLore Fields
 
-```typescript
-interface WorldLoreEntry {
-  name: string                    // ✅ Topic title; the record's key is its entity ID
-  text: string                    // ✅ The lore content itself
-  embeddingId?: string            // ❌ Server-derived; an authored value is stripped on save
-}
-
-// Converted to Memory at runtime
-interface Memory {
-  text: string                    // ✅ Copied from WorldLoreEntry.text
-  embeddingId: string             // ⚠️ Generated if not predefined
-  gameTick: number                // ❌ Engine-set to 0 for worldLore entries; an authored value is stripped on save
-  lastUsedTick: number            // ❌ Engine-set when the memory is retrieved; an authored value is stripped on save
-}
-```
+| Component | Field | | Notes |
+|-----------|-------|---|-------|
+| `WorldLore` | | ✅ | Empty marker (`{}`) with no authored fields. The engine fills its own fields for lore derived from play |
+| `Name` | `name` | ✅ | Title of the lore topic. Optional on a lore entry. Names may repeat; references use the entity id |
+| `Description` | `text` | ✅ | The lore content itself. Required on a lore entry. Converted to a narrator memory at runtime; its embedding is generated automatically |
+| `Order` | `order` | ✅ | Position among the world's lore entries |
 
 ### Legend
 
-- ✅ **Predefine-able**: Can be set in config, preserved at runtime
-- ⚠️ **Calculated default**: Generated automatically if not predefined
-- ❌ **Always overwritten**: Set by initialization regardless of config
+- ✅ Authorable
 
 ## How Lore is Retrieved
 
-World lore is retrieved via semantic search during story generation.
+World lore is retrieved via semantic search during story generation. An entry whose `Name.name` (or id, when unnamed) appears in the query is also included by exact match.
 
 ```
 Current Context (player action, story text)
@@ -46,15 +35,11 @@ The AI receives matching lore entries as context but treats them as narrator-onl
 
 ## Memory Injection
 
-Retrieved lore is injected as narrator-only context in several AI tasks (character creation, the player's ask-DM helper, action assessment, region detail generation). Each task wraps the lore with a short header before passing it to the model.
+Retrieved lore is injected as narrator-only context in several AI tasks (story generation, the opening scene, NPC chat, action resolution, character background, region details, item images). Each task wraps the lore with a short header before passing it to the model.
 
 ## Embedding Generation
 
-Embeddings are 768-dimensional vectors for semantic search.
-
-**Auto-generation:**
-- If `embeddingId` is omitted, embeddings are generated automatically
-- No action required from config authors
+Embeddings are generated automatically for every entry; no action required from authors.
 
 ## Region Filtering
 
@@ -65,16 +50,10 @@ This makes worldLore ideal for:
 - Information relevant across multiple regions
 - Secrets that should be accessible anywhere
 
-## Cross-References
-
-| Field | References |
-|-------|------------|
-| `embeddingId` | `embeddings` record in merged config |
-
 ## Used By Tasks
 
 | Task | How Used |
 |------|----------|
-| `generateStory` | Retrieves relevant lore for context |
-| `getRelevantMemories` | Searches worldLore via embeddings |
-| `embedText` | Generates embeddings if not predefined |
+| Story generation | Retrieves relevant lore for context |
+| Memory retrieval | Searches lore by semantic similarity |
+| Embedding | Generates each entry's embedding |

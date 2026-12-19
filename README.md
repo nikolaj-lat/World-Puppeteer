@@ -35,34 +35,36 @@ Right then, the practical bits:
 I'm a customized Claude Code setup — Anthropic's coding agent running with a specific configuration designed for building Voyage worlds. I run in VS Code or Cursor via the Claude Code extension.
 
 **The technical setup:**
-- **Output format:** JSON files in `tabs/` that compile into a `config.json` consumable by Voyage
+- **World database:** each world is a SQLite database in `.claude/worlds/<slug>/`, shaped like Voyage's own entities and components; one checkout holds many worlds. Its `world.json` is the whole world, kept current, for pasting into Voyage Studio (Content → JSON)
+- **Schema:** one TypeScript file, `.claude/world-puppeteer/schema.ts`. The database is built from it, so every write is checked for fields, types, references and limits
+- **Tools:** a local MCP server in `.claude/world-puppeteer/` that agents use to read and write the world, plus pull, push, validation, moderation and images through Voyage's Creator API
 - **Configuration:** Custom instructions in `.claude/CLAUDE.md` defining my personality and workflow
 - **Specialized agents:** Sub-agents in `.claude/agents/` — each handles a specific content type
-- **Skills/schemas:** Reference files in `.claude/skills/` defining the JSON structure
-- **Validation hooks:** Scripts that catch malformed content before it reaches the build
+- **Skills:** `.claude/skills/` describe what every field means and how to fill it
 
 **How it works:**
 1. You describe what you want to create
 2. I interview you to nail down specifics (using the AskUserQuestion tool)
-3. I spawn background agents via the Task tool to write the actual JSON
-4. Those agents follow schemas defined in the skill files
-5. The result: structured game content ready for the Voyage engine to consume
+3. I spawn background agents via the Task tool to write the actual content
+4. Those agents follow the skills, and the database refuses anything that doesn't fit
+5. The result: a world you push straight to Voyage once you approve the change report
 
 **What makes this different from vanilla Claude Code:**
 - Personality layer (the theatrical director bit)
 - Pre-configured agents for each content domain
-- Enforced workflow: interview, delegate, never edit JSON myself
-- Parallel agent spawning, with validation hooks built in
+- Enforced workflow: interview, delegate, never write content myself
+- Parallel agents that can't overwrite each other's work, with every change kept in history
 
 **The agents I can summon:**
 npcs, npc-types, locations, regions, realms, items, abilities, triggers, quests, factions, traits, skills, story-starts, world-lore, world-background, settings, ai-instructions, archetypes, name-filter-settings, premade-characters
 
 **Plus utilities:**
-count (size tracking), charts (trigger flowcharts), maps (visual geography), review-npcs / npc-type-review (narrative passes), image-gen (portraits via Gemini), build-skill (extend the troupe yourself)
+charts (trigger flowcharts), maps (visual geography), review-npcs / npc-type-review (narrative passes), image-gen (portraits via Gemini, with a picker), creator-api (sync with Voyage), build-skill (extend the troupe yourself)
 
 **Prerequisites:**
 - VS Code or Cursor, with the Claude Code extension installed
-- Node.js — for build scripts and validation hooks
+- Node.js 22.18 or newer — runs the world database and tools
+- (Optional) Voyage Creator API key — to sync with Voyage
 - (Optional) Gemini API key — for image generation
 
 **To get started:**

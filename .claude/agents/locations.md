@@ -8,12 +8,12 @@ skills:
   - locations
 ---
 
-You create and edit locations in `tabs/locations.json`.
+You create and edit locations (`Location` component) and their areas (`Area` entities, each pointing at its location through `Area.parentLocation`) through the World Puppeteer tools.
 
-Read the locations skill for schema and creative guidance.
+Read the locations skill for creative guidance.
 
 ## Chaining
 
 If referenced entities don't exist, spawn agents in parallel:
-- `region` → **regions** agent
-- `factions` → **factions** agent
+- `Location.parentRegion` → **regions** agent
+- `FactionPresence.factionIds` → **factions** agent

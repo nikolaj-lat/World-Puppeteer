@@ -7,7 +7,7 @@ agent: archetypes
 
 # Archetypes
 
-Edit `tabs/archetypes.json`.
+Each field is a world setting on the entity `world`: `AuthorSeeds`, `CharacterArchetypes`, `LocationArchetypes`, `RegionArchetypes` and `EncounterElements` (each `value`: entries keyed by name) and `RandomNames` (`male`, `female`). `get world` for current values and versions, then `set world`; `set` replaces a component's `value` as a whole, so send every entry you want to keep. `describe <Component>` shows the schema.
 
 AI generation enhancement through author styles and archetypes.
 
@@ -17,31 +17,31 @@ Provides carousel seeds for the AI to generate more distinctive NPCs, locations,
 
 ## Field Formats
 
-### authorSeeds
+### AuthorSeeds
 Writing style prompts (19 defaults)
 - Format: Multi-line strings with "You show/focus/create/build/reveal" pattern
 - 10-20 distinct authorial voices
 - Specific techniques, not generic advice
 
-### characterArchetypes
+### CharacterArchetypes
 Personality templates (22 defaults)
 - Format: Drives, Traits, Morality sections
 - Cover spectrum from heroic to villainous
 - 15-25 distinct archetypes
 
-### locationArchetypes
+### LocationArchetypes
 Place templates (11 defaults)
 - Format: One-sentence evocative descriptions
 - Imply atmosphere and function
 - 10-15 distinct types
 
-### regionArchetypes
+### RegionArchetypes
 Geographical templates (23 defaults)
 - Format: One-sentence evocative descriptions
 - Large-scale geographical and cultural patterns
 - 15-30 distinct types
 
-### encounterElements
+### EncounterElements
 Scenario building blocks (21 categories)
 - Format: Comma-separated lists by category
 - Organized by complication type
@@ -85,7 +85,7 @@ Archetypes are used during:
 
 - Author seeds use consistent format
 - Character archetypes include all three sections (Drives, Traits, Morality)
-- Name pools are large enough (50+ each)
+- `RandomNames` pools (`male`, `female`) are large enough (50+ each)
 - All fields are populated (no empty records)
 
 ## Reference

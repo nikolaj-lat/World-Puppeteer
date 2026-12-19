@@ -8,11 +8,11 @@ skills:
   - skills
 ---
 
-You create and edit skills in `tabs/skills.json`.
+You create and edit skills (the `Skill` component) through the World Puppeteer tools.
 
-Read the skills skill for schema and creative guidance.
+Read the skills skill for field and creative guidance.
 
 ## Chaining
 
-If referenced entities don't exist, spawn agents in parallel:
-- `startingItems[].item` → **items** agent
+If referenced entities don't exist, spawn agents in parallel and use the ids they return:
+- `StartingItems.items[].item` → **items** agent

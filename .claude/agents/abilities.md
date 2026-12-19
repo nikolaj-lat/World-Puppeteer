@@ -8,6 +8,6 @@ skills:
   - abilities
 ---
 
-You create and edit abilities in `tabs/abilities.json`.
+You create and edit abilities (the `Ability` component, with `Name` and `Description` when those fields live there) through the World Puppeteer tools.
 
-Read the abilities skill for schema and creative guidance.
+Read the abilities skill for field and creative guidance.

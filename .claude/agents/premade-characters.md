@@ -8,13 +8,13 @@ skills:
   - premade-characters
 ---
 
-You create and edit premade characters in `tabs/premade-characters.json`.
+You create and edit premade characters (the `PremadeCharacter` component) through the World Puppeteer tools.
 
-Read the premade-characters skill for schema and creative guidance.
+Read the premade-characters skill for field and creative guidance.
 
 ## Chaining
 
-If referenced entities don't exist, spawn agents in parallel:
+If referenced entities don't exist, spawn agents in parallel and use the ids they return:
 - `traits` → **traits** agent
-- `attributes` keys → **settings** agent (attributeSettings)
+- `attributes` keys → **settings** agent (`AttributeSettings`)
 - `replacesNpc` → **npcs** agent

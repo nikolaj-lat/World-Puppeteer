@@ -6,7 +6,7 @@ Complete best practices for reviewing and refining NPC type definitions.
 
 Every NPC type should feel like a glimpse into a life, not a stat block. The best archetypes make players curious, spark story possibilities, and feel inseparable from the world they inhabit.
 
-**Focus on narrative potential over mechanical attributes.** With resistances/vulnerabilities/immunities removed, descriptions should paint a vivid picture that allows flexible interpretation during play.
+**Focus on narrative potential over mechanical attributes.** With resistances/vulnerabilities/immunities typically left empty, descriptions should paint a vivid picture that allows flexible interpretation during play.
 
 ## Questions to Ask
 

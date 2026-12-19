@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "world-puppeteer": {
+      "command": "node",
+      "args": ["--disable-warning=ExperimentalWarning", ".claude/world-puppeteer/tools.ts"]
+    }
+  }
+}

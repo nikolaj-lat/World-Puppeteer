@@ -1,0 +1,71 @@
+name: check
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  world-puppeteer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@main
+        with:
+          node-version: latest
+      - run: cd ~ && npm install --no-save @types/node@latest typescript@6
+      - name: typecheck
+        run: npx -y -p typescript@latest tsc -p .claude/world-puppeteer/tsconfig.json
+      - name: no comments in ts files
+        run: |
+          node -e "
+          const ts = require('typescript'), fs = require('fs'), dir = '.claude/world-puppeteer/'
+          let found = 0
+          for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+            const text = fs.readFileSync(dir + f, 'utf8'), src = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true), at = new Set()
+            const visit = (n) => {
+              for (const r of [...(ts.getLeadingCommentRanges(text, n.pos) ?? []), ...(ts.getTrailingCommentRanges(text, n.end) ?? [])]) at.add(r.pos)
+              n.getChildren(src).forEach(visit)
+            }
+            visit(src)
+            for (const p of at) found++, console.log(dir + f + ':' + text.slice(0, p).split('\n').length + ': a comment; code quirks go in .claude/rules/world-puppeteer-code.md')
+          }
+          process.exit(found ? 1 : 0)
+          "
+      - name: lint
+        run: cd .claude/world-puppeteer && npx -y @biomejs/biome@latest ci --config-path=. *.ts
+      - name: schema builds a world in every environment
+        run: node --disable-warning=ExperimentalWarning -e "import('./.claude/world-puppeteer/db.ts').then(async (d) => (await import('./.claude/world-puppeteer/model.ts')).ENVS.forEach((e) => d.openWorld(e, e)))"
+      - name: every reference has a meaning
+        if: ${{ !startsWith(github.head_ref, 'schema/') }}
+        run: |
+          git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -qx -e '.claude/world-puppeteer/schema.ts' -e '.claude/world-puppeteer/connections.json' || exit 0
+          node --disable-warning=ExperimentalWarning --input-type=module <<'EOF'
+          import { readFileSync } from 'node:fs'
+          const m = await import('./.claude/world-puppeteer/model.ts')
+          const { means } = JSON.parse(readFileSync('.claude/world-puppeteer/connections.json', 'utf8'))
+          const at = '::error file=.claude/world-puppeteer/connections.json::'
+          const names = new Set(m.ENVS.flatMap((e) => m.components(e).map((c) => c.name)))
+          const refs = new Set()
+          const visit = (t, field, types) => {
+            if (t?.kind === 'text' && m.refTargets(t.ref ?? '').ids.some((c) => names.has(c)))
+              for (const ty of types.length ? types : [null]) refs.add(ty === null ? field : `${field} (${ty})`)
+            if (t?.kind === 'object') for (const f of t.fields) visit(f.type, `${field}.${f.name}`, types)
+            if (t?.kind === 'variants') for (const fs of t.variants) for (const f of fs) visit(f.type, `${field}.${f.name}`, m.typeValues(fs))
+            if (t?.kind === 'list') visit(t.of, field, types)
+            if (t?.kind === 'record') for (const inner of [t.key, t.of]) visit(inner, field, types)
+            if (t?.kind === 'json') for (const inner of t.of ?? []) visit(inner, field, types)
+          }
+          for (const e of m.ENVS) for (const c of m.components(e)) visit({ kind: 'object', fields: c.fields }, c.name, [])
+          const keys = Object.entries(means).flatMap(([f, v]) => (Array.isArray(v) ? [f] : Object.keys(v).map((ty) => `${f} (${ty})`)))
+          const found = [
+            ...[...refs].filter((k) => !keys.includes(k)).map((k) => `${k} has no meaning, so reading names it by its field.`),
+            ...keys.filter((k) => !refs.has(k)).map((k) => `${k} has a meaning but is no reference in schema.ts.`)
+          ]
+          for (const line of found) console.log(at + line)
+          process.exit(found.length ? 1 : 0)
+          EOF
+      - name: schema branches touch only schema.ts and version.json
+        if: startsWith(github.head_ref, 'schema/')
+        run: |
+          other=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -vx -e '.claude/world-puppeteer/schema.ts' -e '.claude/version.json' || true)
+          if [ -n "$other" ]; then echo "A schema branch may change only schema.ts and version.json, not: $other"; exit 1; fi

@@ -8,9 +8,9 @@ skills:
   - narrative-events
 ---
 
-You create and edit narrative events in `tabs/narrative-events.json`.
+You create and edit narrative events (`NarrativeEvent`) through the World Puppeteer tools.
 
-Read the narrative-events skill for schema and creative guidance.
+Read the narrative-events skill for fields and creative guidance.
 
 ## Chaining
 
