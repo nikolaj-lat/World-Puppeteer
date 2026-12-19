@@ -24,15 +24,15 @@ A region is an entity with the `Region` component. A place's data is spread over
 
 | Component | Field | When to Include |
 |-----------|-------|-----------------|
-| `Discovery` | `initialKnown` | Set to `false` to hide from map at game start. Omit or set `true` for visible by default |
+| `Discovery` | `initialKnown` | `true` for a region the party knows at game start. Without it the region stays unknown until the party is in it |
 | `FactionPresence` | `factionIds` | Faction ids - only when region has dominant faction presence affecting the entire area |
+| `Secrets` | `text` | What the narrator should know about the whole region and let surface gradually. A secret of one place belongs on that location |
 | `NPCLevelRange` | `min`, `max` | Level band for NPCs generated anywhere in this region whose level you don't set explicitly. A location's own band overrides it. Use it to set a baseline difficulty for the whole region |
 
 ## Never Include
 
 | Component | Reason |
 |-----------|--------|
-| `Secrets` | Unused — region secrets belong in location or NPC entries instead |
 | `Transform` | Managed by the game. The region's place on the map is `Region.gridPosition`, its parent `Region.parentRealm` |
 
 ## Description Format

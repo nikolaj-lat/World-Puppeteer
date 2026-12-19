@@ -17,3 +17,5 @@ Read the triggers skill for fields and creative guidance.
 If referenced entities don't exist, spawn agents in parallel:
 - `quest-init` effect value → **quests** agent
 - `quest-progress` questId → **quests** agent
+- `item-add` / `item-remove` effect or `player-item` condition item → **items** agent
+- `player-abilities` effect value → **abilities** agent

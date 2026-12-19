@@ -83,7 +83,7 @@ See [Species Consistency Rules](../species-rules.md) for the full requirements.
 
 ## Faction Lore
 
-When creating world lore for a **faction**, there must also be a corresponding Faction entry. The world lore's `Name.name` must match the faction's `Name.name` exactly. Its `Description.text` must be **identical** to the faction's `Description.text` (same text, two retrieval pathways: semantic search for lore, exact name match for faction; lore entries are also matched by exact name).
+When creating world lore for a **faction**, there must also be a corresponding Faction entry. The world lore's `Name.name` must match the faction's `Name.name` exactly. Its `Description.text` must be **identical** to the faction's `Description.text` (same text, two retrieval pathways: semantic search for lore, exact name match for faction; lore entries are also matched by exact name). Renaming the entry renames its faction too, and a change to either description is made to both.
 
 ## Reference
 

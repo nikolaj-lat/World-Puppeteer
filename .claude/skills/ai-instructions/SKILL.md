@@ -46,7 +46,7 @@ A mod's instructions are layered onto every world that adds it.
 | `generateDialogue` | `Style, Tone, and Length`, `custom` |
 | `generateConversationStarters` | `Conversation Starter Guidance`, `custom` |
 | `generateNpcChatSummary` | `Summary Guidance`, `custom` |
-| `generateNPCIntents` | `core_principles`, `when_to_generate`, `what_is_not_action`, `description_economy`, `summary_established_beats`, `action_format`, `story_driver`, `custom` |
+| `generateNPCIntents` | `core_principles`, `when_to_generate`, `what_is_not_action`, `description_economy`, `summary_established_beats`, `action_format`, `story_driver`, `combat_tactics`, `custom` |
 | `generateNewNPC` | `custom` |
 | `generateNPCDetails` | `character_creator_instructions`, `personality_archetype_information`, `style`, `cliche_avoidance`, `hidden_info`, `personality`, `faction_affiliation`, `abilities`, `basic_info`, `custom` |
 | `generateNPCUpdates` | `relationship_initialization`, `relationship_change_updates`, `party_management`, `custom` |

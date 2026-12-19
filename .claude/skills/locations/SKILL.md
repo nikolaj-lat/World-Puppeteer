@@ -28,7 +28,7 @@ A location is an entity with the `Location` component; each of its areas is a se
 
 | Component | Field | When to Include |
 |-----------|-------|-----------------|
-| `Discovery` | `initialKnown` | Set to `false` to hide from map at game start. Omit or set `true` for visible by default |
+| `Discovery` | `initialKnown` | `true` for a place the party knows at game start. Without it the location stays off the map until the party visits it |
 | `Discovery` | `hidden` | `true` only for a place that must not exist in play until a trigger reveals it (`location-hidden` effect). For places players can simply discover, use `initialKnown: false` |
 | `FactionPresence` | `factionIds` | Faction ids - only for major plot-relevant faction presence |
 | `NPCLevelRange` | `min`, `max` | Level band for NPCs generated here whose level you don't set explicitly. Use it to keep a low-level village or a high-level dungeon on-theme regardless of party level |
