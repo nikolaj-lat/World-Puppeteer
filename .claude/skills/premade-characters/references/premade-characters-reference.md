@@ -32,6 +32,10 @@ Display order in the character creation UI follows each premade's `Order` compon
 
 When `CharacterCreationSettings.customizationEnabled` is `false`, players can only pick a premade, so the world must hold at least one.
 
+## Locked Premades
+
+When `CharacterCreationSettings.premadeCustomizationEnabled` is `false`, a player who picks a premade plays it as authored and can't change it before play. With `customizationEnabled` off, every premade is played as authored whatever this says.
+
 ## replacesNpc Behavior
 
 When a player selects a premade character with `replacesNpc` set, the engine removes the matching NPC from the game so the same character isn't represented twice.

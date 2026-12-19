@@ -64,7 +64,7 @@ A hidden faction becomes known when the latest story text contains its full `Nam
 
 ## Faction + World Lore Sync
 
-When creating a faction, you must also create a corresponding World Lore entry. The world lore's `Name.name` must match the faction's `Name.name` exactly. The faction's and the world lore's `Description.text` must be **identical** (same text, two retrieval pathways: semantic search for lore, exact name match for faction).
+When creating a faction, you must also create a corresponding World Lore entry. The world lore's `Name.name` must match the faction's `Name.name` exactly. The faction's and the world lore's `Description.text` must be **identical** (same text, two retrieval pathways: semantic search for lore, exact name match for faction). Renaming the faction renames its world lore entry too, and a change to either description is made to both.
 
 ## Reference
 

@@ -12,8 +12,8 @@ Complete documentation for region entities: an entity with the `Region` componen
 | `Name` | `name` | ✅ | Display name. Names may repeat; references use the entity id |
 | `Description` | `text` | ✅ | Geographic and atmospheric description |
 | `FactionPresence` | `factionIds` | ✅ | Ids of factions with an established presence or influence in the region |
-| `Secrets` | `text` | ✅ | Stored; no prompt reads it on a region |
-| `Discovery` | `initialKnown` | ✅ | Defaults to true; set false to hide at game start |
+| `Secrets` | `text` | ✅ | While the party is in the region, the narrator gets it as hidden information to reveal gradually, and encounters on arrival take hints from it. NPC chat doesn't read it |
+| `Discovery` | `initialKnown` | ✅ | Known at game start only when `true`; otherwise unknown until the party is in it |
 | `NPCLevelRange` | `min`, `max` | ✅ | Whole numbers, `min` at least 1, `max` at least `min`. Optional level band for NPCs generated in this region, used when the location has no band of its own. NPCs with no explicit level are rolled near party level, then clamped into this band. NPCs with an explicit level ignore it |
 | `SceneImages` | `map` | ✅ | Region map image with its crop (see Scene Image). When `imageUrl` is absent, the engine generates a map during play and saves it back; an existing map is never regenerated |
 | `Order` | `order` | ✅ | Position among the world's regions |

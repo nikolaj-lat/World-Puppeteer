@@ -18,7 +18,7 @@ Complete documentation for location and area entities. A location is an entity w
 | `Secrets` | `text` | ✅ | Secret information revealed through exploration |
 | `VisualTags` | `tags` | ✅ | Short visual details that guide generated images of the location. Replaced when the engine generates the location's details |
 | `SceneImages` | `establishingShot` | ✅ | Establishing-shot image with its crop (see Scene Image). When `imageUrl` is absent, the engine generates an image during play and saves it back; an existing image is never regenerated |
-| `Discovery` | `initialKnown` | ✅ | Defaults to true; set false to hide at game start |
+| `Discovery` | `initialKnown` | ✅ | Known at game start only when `true`; otherwise unknown until the party visits it |
 | `Discovery` | `hidden` | ✅ | Takes the location out of the playable world until revealed (see Hidden Locations). The `location-hidden` trigger effect switches it during play. Only locations take it |
 | `FactionPresence` | `factionIds` | ✅ | Ids of factions that operate in this location |
 | `NPCLevelRange` | `min`, `max` | ✅ | Whole numbers, `min` at least 1, `max` at least `min`. Optional level band for NPCs generated here. NPCs with no explicit level are rolled near party level, then clamped into this band. Takes priority over the region's band. NPCs with an explicit level ignore it |
