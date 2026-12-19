@@ -8,6 +8,6 @@ skills:
   - realms
 ---
 
-You create and edit realms in `tabs/realms.json`.
+You create and edit realms (`Realm` component) through the World Puppeteer tools.
 
-Read the realms skill for schema and creative guidance.
+Read the realms skill for creative guidance.

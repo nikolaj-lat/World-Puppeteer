@@ -1,33 +1,23 @@
 ---
 name: name-filter-settings
-description: Schema and rules for managing name filter settings in meta.json
+description: Schema and rules for managing name filter settings
 context: fork
 agent: name-filter-settings
 ---
 
 # Name Filter Settings
 
-Inject default `nameFilterSettings` into `tabs/meta.json`.
+Name filters are the `NameFilterSettings` world setting on the entity `world`: `value` is `{ <name or phrase>: { replacements: [...] } }`.
 
-## Usage
+## Editing Filters
 
-```bash
-node .claude/skills/name-filter-settings/scripts/name-filter.js
-```
-
-Skips if `nameFilterSettings` already exists. Run once per new world.
+`get world` for the current filters and versions, then `set world` with `{ NameFilterSettings: { value: {...} } }`. `set` replaces `value` as a whole, so send every filter you want to keep, with yours added, changed or removed.
 
 ## What Name Filters Do
 
-Name filters intercept AI-generated names and replace overused/generic ones with culturally appropriate alternatives. When the AI generates a character named "Marcus", the system randomly picks from that entry's replacements list instead.
+Name filters rewrite AI-generated text: each key, as a whole word ignoring case, is replaced by a random pick from its `replacements` unless the key already appears in the AI's input. Generated NPC name options containing a key are dropped.
 
 Two types of entries:
 
 1. **Name entries** — Replace a generic name with culturally-matched alternatives (10-15 replacements)
-2. **Word/phrase entries** — Replace AI-slop words or phrases with alternatives, or delete them (empty string `""`)
-
-## Included Defaults
-
-- 89 name filters covering fantasy-generic, modern-generic, and culturally-specific names
-- 3 phrase deletions: " with practiced ease", " with practiced efficiency", " with deliberate precision"
-- 11 word/phrase replacements: protocol, protocols, efficiency, practiced, precision, ease, ozone, sandalwood, breath catches, breath hitches, sharp intake of breath
+2. **Word/phrase entries** — Replace AI-slop words or phrases with alternatives, or delete them (`replacements: [""]`)

@@ -1,28 +1,31 @@
 # Triggers Reference
 
-Complete documentation for `tabs/triggers.json`.
+Complete documentation for the `TriggerDefinition` and `QuestTrigger` components. Each trigger is an entity holding one of them; `QuestTrigger` also has `tags` and `definitionId`. Authored triggers are `TriggerDefinition`; `QuestTrigger` holds quest-owned triggers. `describe TriggerDefinition` gives the exact field schema, including the full condition and effect unions.
 
-## Schema
+## Fields
 
-```typescript
-interface Trigger {
-  name: string                      // ✅ Display name, must match object key
-  conditions: TriggerCondition[]    // ✅ All must pass for trigger to fire
-  effects: TriggerEffect[]          // ✅ Applied when all conditions pass
-  recurring?: boolean               // ✅ If true, can fire every turn; if false/undefined, fires once
-  scope?: 'party' | 'player'        // ✅ 'player' targets only the players who satisfy the conditions; omitted = 'party' (legacy behavior). See Per-Player Trigger Scoping
-  phase?: 'planning' | 'state'      // ✅ 'planning' evaluates a purely mechanical trigger in the Planning phase, before the story is written; 'state' is accepted but has no effect. See Phase Partitioning
-  script?: string                   // ✅ JavaScript executed after conditions pass, before effects apply. See trigger-scripts-reference.md
-  embeddingId?: string              // ❌ Auto-generated for semantic conditions
-}
-```
+| Field | | Description |
+|-------|---|-------------|
+| `name` | ✅ | Display name. Names may repeat; keep them distinct, since logs go by name |
+| `conditions` | ✅ | All must pass for the trigger to fire |
+| `effects` | ✅ | Applied when all conditions pass |
+| `recurring` | ✅ | If true, can fire every turn; if false/omitted, fires once |
+| `scope` | ✅ | `'player'` targets only the players who satisfy the conditions; omitted = `'party'`, every player. See Per-Player Trigger Scoping |
+| `phase` | ✅ | `'planning'` evaluates a purely mechanical trigger in the Planning phase, before the story is written; `'state'` is accepted but has no effect. See Phase Partitioning |
+| `script` | ✅ | JavaScript executed after conditions pass, before effects apply. See trigger-scripts-reference.md |
+| `tags` | ✅ | `QuestTrigger` only. Free-form labels |
+| `conditions[].embeddingId` | ❌ | Auto-generated for semantic conditions |
 
 ### Legend
 
-- ✅ **Predefine-able**: Can be set in config, preserved via spread
-- ❌ **Always overwritten**: Set by initialization regardless of what exists in config
+- ✅ **Predefine-able**: authored; the engine keeps it
+- ❌ **Engine-managed**: leave it out
 
-## TriggerCondition Schema
+## References
+
+Every field that points at a world record holds that record's entity id (`find <Component>` lists them), never its name. Names are used only for `attribute` (an `AttributeSettings.attributeNames` entry), the `npc-relationship-stage` value (a `RelationshipStages` stage name), the `action-success-level` value (a `SuccessLevelSettings` tier name) and `trackId` (a key of `GameplayMusicSettings.tracks`). A `regex` condition value is a pattern, not a reference. The string conditions that hold a record (`party-*`, `npc-realm` / `npc-region` / `npc-location` / `npc-area`, `npc-type`, `story-start`) compare against the id under `equals` / `notEquals`, and against that record's display name under `contains` / `notContains` / `regex`. See Cross-References for the full map.
+
+## Conditions
 
 ### Semantic Conditions (AI-Evaluated)
 
@@ -49,14 +52,14 @@ interface StringCondition {
 ```typescript
 interface QuestStatusCondition {
   type: 'quest-status'
-  questId: string                   // Quest key; resolves by key first, then by unique quest name
+  questId: string                   // Quest id
   operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
   value: string                     // Compared against: 'hidden' | 'planned' | 'available' | 'expired' | 'accepted' | 'completed' | 'abandoned' | 'rejected'
 }
 
 interface NarrativeEventStatusCondition {
   type: 'narrative-event-status'
-  eventId: string                   // Key from narrative-events.json
+  eventId: string                   // NarrativeEvent id
   operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
   value: string                     // Compared against: 'inactive' | 'active' | 'stopped' | 'completed'
 }
@@ -71,15 +74,55 @@ interface NumberCondition {
   type: 'player-level' | 'game-tick' | 'player-resource' | 'skill-value' | 'npc-health' | 'npc-health-percent'
   operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
   value: number
-  resource?: string                 // Required for player-resource
-  skill?: string                    // Required for skill-value: a skill's id or display name from tabs/skills.json
-  npc?: string                      // Required for npc-health / npc-health-percent: NPC name or selector. See NPC Selectors
+  resource?: string                 // Required for player-resource: Resource id
+  skill?: string                    // Required for skill-value: Skill id
+  npc?: string                      // Required for npc-health / npc-health-percent: NPC id or selector. See NPC Selectors
 }
 ```
 
-- `skill-value` compares the character's skill **level**, not its XP. A character who lacks the skill matches no operator, `notEquals` included.
+- `skill-value` compares the character's skill **level**, not its XP. A character who lacks the skill reads as level 0. It is evaluated per player (see Per-Player Trigger Scoping).
 - `npc-health` compares the NPC's absolute current HP. An unmet boss whose stats have not yet scaled is read at its resolved values, so the check does not fire early on placeholder numbers. There is no separate death condition: `npc-health equals 0` is the death check. Zero stays true on later turns, so use `recurring: false` for a one-time defeat; pairing with `phase: 'planning'` lands the payoff after this turn's combat damage but before narration.
 - `npc-health-percent` compares current/max HP as 0-100 (0 when max is 0). The value is not rounded, so fractional percents can fail `equals`; prefer range operators.
+
+### Item Condition
+
+```typescript
+interface PlayerItemCondition {
+  type: 'player-item'
+  item: string                      // ItemDefinition id
+  operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
+  value: number
+}
+```
+
+- Counts, per player, how many of the item that player carries: every inventory copy made from the definition, equipped or not, summed across stacks. A player who holds none reads as `0`, so `equals 0` matches the players who lack it.
+- Evaluated per player: the trigger passes when any player matches, and it takes part in `scope: 'player'` targeting and `satisfyingPlayers` effect targets.
+
+### Clock and Story Start Conditions
+
+```typescript
+interface TimeOfDayCondition {
+  type: 'time-of-day'
+  operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
+  value: string                     // 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'midnight'
+}
+
+interface DayCondition {
+  type: 'day'
+  operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
+  value: number
+}
+
+interface StoryStartCondition {
+  type: 'story-start'
+  operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
+  value: string                     // StoryStart id
+}
+```
+
+- `time-of-day` compares the party's current time of day. The story advances it each turn through the seven values above; it is an empty string until the first advance, unless the story start's authored opening or a `time-of-day` effect sets it.
+- `day` compares the party's day count. It starts at 1 (or the authored opening's `day`) and the story advances it as time passes; a `day` effect can also set or shift it.
+- `story-start` compares the story start the game began with.
 
 ### Action Success Level Condition
 
@@ -87,11 +130,11 @@ interface NumberCondition {
 interface ActionSuccessLevelCondition {
   type: 'action-success-level'
   operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
-  value: string                     // A success tier name from the world's successLevelSettings; stock ladder: 'Critical Failure' | 'Failure' | 'Mixed Results' | 'Basic Success' | 'Success' | 'Great Success' | 'Critical Success'
+  value: string                     // A success tier name from the world's SuccessLevelSettings; stock ladder: 'Critical Failure' | 'Failure' | 'Mixed Results' | 'Basic Success' | 'Success' | 'Great Success' | 'Critical Success'
 }
 ```
 
-Compares the tier the player's action resolved to this turn against the tier `value` names. Tiers are ordered by their score bands, lowest to highest (see successLevelSettings in the settings reference), so on the stock ladder `greaterThan 'Failure'` means Mixed Results or better. `equals` and `notEquals` compare tier identity; the range operators compare band order. Names match ignoring case and surrounding or repeated spacing, so `'critical success'` and `'Critical Success'` name the same stock tier.
+Compares the tier the player's action resolved to this turn against the tier `value` names. Tiers are ordered by their score bands, lowest to highest (see `SuccessLevelSettings` in the settings reference), so on the stock ladder `greaterThan 'Failure'` means Mixed Results or better. `equals` and `notEquals` compare tier identity; the range operators compare band order. Names match ignoring case and surrounding or repeated spacing, so `'critical success'` and `'Critical Success'` name the same stock tier.
 
 - Evaluated **per player** against that player's own action outcome, and player-scoped: it participates in `scope: 'player'` targeting and `satisfyingPlayers` effect targets.
 - A trivial action the engine resolves as simple, an impossible action, and a player with no evaluated action this turn, match **no** operator, `notEquals` included.
@@ -103,34 +146,34 @@ Compares the tier the player's action resolved to this turn against the tier `va
 ```typescript
 interface NpcRelationshipCondition {
   type: 'npc-relationship'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC). See NPC Selectors
+  npc: string                       // NPC id, or a selector (anySceneNPC / anyPartyNPC). See NPC Selectors
   operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
   value: number
 }
 
 interface NpcRelationshipStageCondition {
   type: 'npc-relationship-stage'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC). See NPC Selectors
+  npc: string                       // NPC id, or a selector (anySceneNPC / anyPartyNPC). See NPC Selectors
   operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
   value: string                     // Compared against the NPC's current relationship stage NAME
 }
 ```
 
-`npc-relationship` compares the NPC's numeric relationship score. An NPC with no score yet reads as `0`; naming an NPC that doesn't exist never matches. `npc-relationship-stage` compares the stage name the NPC's score currently resolves to from the world's `relationshipStages` names (or the engine's default ladder when the world doesn't author one); a score that matches no stage falls back to `Neutral`. With a selector, either condition passes when any NPC in the set matches; per-NPC semantics are unchanged (a missing relationship still reads as `0` / `Neutral`).
+`npc-relationship` compares each player's relationship score with the NPC; it passes when any player's matches. A missing score reads as `0`; an id that matches no NPC never matches. `npc-relationship-stage` compares the stage name each player's score resolves to from the world's `RelationshipStages` names (or the engine's default ladder when the world doesn't author one); a score that matches no world stage reads as the default ladder's stage for that score. With a selector, either condition passes when any NPC in the set matches, each NPC checked the same way.
 
 ### NPC State Conditions
 
 ```typescript
 interface NpcBooleanCondition {
   type: 'npc-in-scene' | 'npc-in-party' | 'npc-in-combat'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC)
+  npc: string                       // NPC id, or a selector (anySceneNPC / anyPartyNPC)
   operator: 'equals' | 'notEquals'
   value: boolean
 }
 
 interface NpcStringCondition {
   type: 'npc-realm' | 'npc-region' | 'npc-location' | 'npc-area' | 'npc-type'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (anySceneNPC / anyPartyNPC)
+  npc: string                       // NPC id, or a selector (anySceneNPC / anyPartyNPC)
   operator: 'equals' | 'notEquals' | 'contains' | 'notContains' | 'regex'
   value: string
 }
@@ -139,9 +182,9 @@ interface NpcStringCondition {
 - `npc-in-scene` checks whether the NPC is in the current scene; `npc-in-party` whether it is a party member.
 - `npc-in-combat` is true when the NPC either takes a combat action this turn or is targeted by one, from any attacker. It is the same signal that starts combat music. It describes this turn only: it goes false again on the first turn nobody swings.
 - An `npc-in-combat` condition sends the trigger to the Planning phase (see Phase Partitioning) so its effects reach this turn's narration. Adding a `story` or `story-text` condition to the same trigger moves it to the State phase instead, where the fight has already been narrated; keep the story check on a separate trigger when you want the combat-phase timing.
-- `npc-location` / `npc-area` compare the NPC's stored location and area strings. After a `moveAway` the stored value is an empty string: `equals ''` matches, `contains` never does.
+- `npc-location` / `npc-area` compare the NPC's stored Location and Area ids. After a `moveAway` the stored value is an empty string: `equals ''` matches, `contains` never does.
 - `npc-realm` / `npc-region` derive from the NPC's current location (the location resolves to its region, the region to its realm). When the NPC is off-stage or the chain does not resolve, the condition matches no operator, `notEquals` / `notContains` included.
-- `npc-type` compares the NPC's type key from `tabs/npc-types.json`, so `value` is a key of that file rather than a type's display name. An NPC whose type resolves to nothing compares against its raw stored type string.
+- `npc-type` compares the NPC's `type`, so `value` is an NPCType id rather than a type's display name. An NPC whose type resolves to nothing compares against its raw stored `type` value.
 
 ### Boolean Conditions
 
@@ -150,7 +193,7 @@ interface BooleanCondition {
   type: 'known-entity'
   operator: 'equals' | 'notEquals'
   value: boolean
-  entity: string                    // NPC, faction, realm, region, or location name
+  entity: string                    // NPC, Faction, Realm, Region, or Location id
 }
 ```
 
@@ -160,7 +203,7 @@ interface BooleanCondition {
 interface ArrayCondition {
   type: 'player-traits' | 'quests-completed'
   operator: 'contains' | 'notContains'
-  value: string | number | boolean
+  value: string | number | boolean  // player-traits: Trait id; quests-completed: Quest id
 }
 ```
 
@@ -179,20 +222,20 @@ interface ReadCondition {
 
 ## NPC Selectors
 
-The `npc` field of every NPC condition and effect accepts an authored NPC name or a reserved selector:
+The `npc` field of every NPC condition and effect accepts an NPC id or a reserved selector:
 
 - **Conditions** take `anySceneNPC` or `anyPartyNPC`: the condition passes when **any** NPC in that set matches.
 - **Effects** take `allSceneNPCs` or `allPartyNPCs`: the effect fans out to **every** NPC in the set.
-- `npc-portrait` takes a name only.
+- **Effects** also take `satisfyingNPCs`: the NPCs that passed every `anySceneNPC` / `anyPartyNPC` condition on the same trigger, captured when the conditions were checked (a condition naming one NPC gates the trigger without narrowing the set). It needs at least one such condition; when the conditions pass on different NPCs and none passes them all, the trigger stays unfired and keeps its one-shot slot.
+- `npc-portrait` takes an NPC id only.
 
 Selector behavior:
 
-- A selector in the wrong slot (an effect selector in a condition, or the reverse) resolves to nothing.
-- An authored NPC that answers to one of those four names always wins the name lookup, which makes that selector unusable in that world: avoid giving NPCs those four names.
+- A selector in the wrong slot (an effect selector in a condition, or the reverse) is a validation error; at runtime it resolves to nothing.
 - Effect fan-out skips downed and dead NPCs. `npc-health` effects are the exception: they include downed NPCs (so a group heal can revive them) and skip only the fully dead.
 - Condition selectors apply no death filter, so `anySceneNPC` with `npc-health equals 0` can notice a death.
 
-## TriggerEffect Schema
+## Effects
 
 ### Story Effect
 
@@ -210,7 +253,7 @@ Identical instruction text is deduplicated: when two triggers fire with the same
 ```typescript
 interface QuestProgressEffect {
   type: 'quest-progress'
-  questId: string                   // Marks the quest's main objective as satisfied, with a player-visible status line
+  questId: string                   // Quest id. Marks the quest's main objective as satisfied, with a player-visible status line
 }
 
 interface QuestCompleteEffect {
@@ -221,29 +264,29 @@ interface QuestCompleteEffect {
 interface QuestInitEffect {
   type: 'quest-init'
   operator: 'set'
-  value: string                     // Quest to make available
+  value: string                     // Quest id to make available
 }
 
 interface QuestAcceptEffect {
   type: 'quest-accept'
   operator: 'set'
-  value: string                     // Authored quest to accept as the party's active quest
+  value: string                     // Quest id to accept as the party's active quest
 }
 
 interface QuestPlanEffect {
   type: 'quest-plan'
   operator: 'set'
-  value: string                     // Hidden quest to reserve as planned
+  value: string                     // Quest id of a hidden quest to reserve as planned
 }
 ```
 
 `quest-progress` and `quest-complete` are siblings: both mark the quest's main objective as satisfied, so the quest completes on the same turn if it is accepted. The difference is presentation — `quest-progress` shows a player-visible status line; `quest-complete` is silent. Use `quest-complete` when a narrative event or other effect already communicates the completion.
 
 - `quest-init` moves a hidden or planned quest to `available`; a quest in any other status keeps its status.
-- `quest-accept` accepts a predefined (authored) quest from `hidden`, `planned`, or `available`: the quest is fully initialized and becomes the party's active quest. The value references an authored quest; re-accepting a concluded quest starts a fresh run.
+- `quest-accept` accepts a predefined (authored) quest from `hidden`, `planned`, or `available`: the quest is fully initialized and becomes the party's active quest. The value references an authored quest; a quest that concluded and was offered again starts a fresh run when accepted.
 - `quest-plan` moves a hidden quest to `planned`: invisible to players and reserved against AI quest generation, including its arc. A quest in any other status keeps its status.
 
-Every quest reference in these effects (`questId` or `value`) resolves by runtime id first, then quest file id, then unique display name.
+Every quest reference in these effects (`questId` or `value`) holds the quest's id.
 
 ### Quest Objective Effects
 
@@ -251,7 +294,7 @@ Every quest reference in these effects (`questId` or `value`) resolves by runtim
 interface QuestObjectiveRevealEffect {
   type: 'quest-objective-reveal'
   questId: string
-  objectiveId: string               // Key of an authored objective on the quest
+  objectiveId: string               // Id of an Objective listed in the quest's objectives
 }
 
 interface QuestObjectiveCompleteEffect {
@@ -291,14 +334,14 @@ interface PartyNextStepClearEffect {
 ```
 
 - `quest-next-step-set` / `quest-next-step-clear` directly set or clear a quest's next-step guidance. Setting also updates the party-wide next step when that quest is the accepted active quest.
-- `party-next-step-set` / `party-next-step-clear` set or clear the party-wide guidance shown when no quest is active — useful for steering the player before any quest is visible. With `source: 'objective'`, `party-next-step-set` writes only to the accepted active quest and is a no-op when there is none; use `source: 'narrative-event'` for guidance that should show before any quest is accepted.
+- `party-next-step-set` / `party-next-step-clear` set or clear the party-wide guidance shown when no quest is active — useful for steering the player before any quest is visible. With `source: 'objective'`, `party-next-step-set` writes only to the accepted active quest and is a no-op when there is none; `source: 'narrative-event'` writes the party-wide guidance whether or not a quest is accepted, so use it for guidance that should show before any quest is accepted.
 
 ### Narrative Event Effects
 
 ```typescript
 interface NarrativeEventStartEffect {
   type: 'narrative-event-start'
-  eventId: string                   // Key from narrative-events.json
+  eventId: string                   // NarrativeEvent id
 }
 ```
 
@@ -310,7 +353,7 @@ Starts (or resumes) a narrative event — the only way an event can begin. Silen
 interface LocationEffect {
   type: 'party-realm' | 'party-region' | 'party-location' | 'party-area'
   operator: 'set'
-  value: string                     // Name of realm/region/location/area
+  value: string                     // Realm, Region, Location or Area id
 }
 ```
 
@@ -320,12 +363,63 @@ Setting `party-location` automatically cascades:
 - Sets `currentRealm` to region's realm (unless explicitly set)
 - Sets `currentLocationArea` to first area (unless explicitly set)
 
+### Location Record Effects
+
+```typescript
+interface LocationHiddenEffect {
+  type: 'location-hidden'
+  location: string                  // Location id
+  operator: 'set' | 'toggle'
+  value?: boolean                   // Optional for 'set'; set without a value means true
+}
+
+interface LocationMoveEffect {
+  type: 'location-move'
+  location: string                  // Location id
+  operator: 'set' | 'add'           // set: x/y are coordinates; add: x/y are offsets from the current position
+  x?: number                        // Omitted keeps the current x
+  y?: number                        // Omitted keeps the current y
+  region?: string                   // Region id the coordinates are measured in; omitted = the location's current region
+}
+
+interface LocationImageEffect {
+  type: 'location-image'
+  location: string                  // Location id
+  area?: string                     // Area id in that location; omitted targets the location itself
+  operator: 'set'
+  value: string                     // https image URL hosted on official Latitude image infrastructure
+}
+```
+
+- `location-hidden` sets the location's `hidden` flag (see the locations reference): a hidden location leaves the map, travel, discovery and the AI's world context until revealed. Hiding the location the party is standing in is skipped.
+- `location-move` repositions the location. Coordinates past the region's edge carry it into the neighboring region of the same realm in that direction, wrapped into that region's frame; when no region exists there, the move is skipped. Parties and NPCs at the location travel with it, keeping their position within it, and a party's current region and realm follow. A move that would put any of them off the map is skipped.
+- `location-image` replaces the establishing-shot image of the location, or of the given area. The URL must be https on official Latitude image hosting; any other URL, or an area outside the location, is skipped. A new image starts uncropped; re-applying the URL already shown keeps the existing crop.
+
+### Clock Effects
+
+```typescript
+interface TimeOfDayEffect {
+  type: 'time-of-day'
+  operator: 'set'
+  value: 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'midnight'
+}
+
+interface DayEffect {
+  type: 'day'
+  operator: 'add' | 'subtract' | 'set'
+  value: number
+}
+```
+
+- `time-of-day` sets the party's time of day.
+- `day` sets or shifts the party's day count; the result never drops below 1.
+
 ### Resource Effects
 
 ```typescript
 interface ResourceEffect {
   type: 'player-resource'
-  resource: string                  // Resource name from settings
+  resource: string                  // Resource id
   operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide'
   value: number
   target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
@@ -339,9 +433,9 @@ Resource effects interact with the death model: positive healing on a living nea
 ```typescript
 interface KnownEntityEffect {
   type: 'known-entity'
-  entity: string                    // NPC, faction, realm, region, or location name
+  entity: string                    // NPC, Faction, Realm, Region, or Location id
   operator: 'set' | 'toggle'
-  value?: boolean                   // Required for 'set', ignored for 'toggle'
+  value?: boolean                   // Optional for 'set'; set without a value means true
 }
 ```
 
@@ -351,12 +445,41 @@ interface KnownEntityEffect {
 interface TraitEffect {
   type: 'player-traits'
   operator: 'set' | 'add' | 'remove'
-  value: string | string[]          // Trait name(s)
+  value: string | string[]          // Trait id(s)
   target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
 }
 ```
 
-When adding/removing traits, the trait's attribute/skill/resource modifiers are automatically applied/removed. If a granted trait has skill modifiers for a skill the player doesn't have yet, that skill is created on the player so the bonus always takes effect. Trigger-granted traits do NOT grant the trait's `startingItems`; only permanent acquisition paths (character creation, level-up picks) hand out starting items, so trigger traits can be toggled freely. Modifiers are reconciled as net deltas, so repeated add/remove never double-applies.
+When adding/removing traits, the trait's attribute/skill/resource modifiers are automatically applied/removed. If a granted trait has skill modifiers for a skill the player doesn't have yet, that skill is created on the player so the bonus always takes effect. Trigger-granted traits do NOT grant the trait's `startingItems`; only permanent acquisition paths (character creation, level-up picks) hand out starting items. Adding a trait also grants its abilities; removing it does not take them back. Modifiers are reconciled as net deltas, so repeated add/remove never double-applies.
+
+### Ability Effects
+
+```typescript
+interface PlayerAbilitiesEffect {
+  type: 'player-abilities'
+  operator: 'add' | 'remove'
+  value: string                     // Ability id
+  target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
+}
+```
+
+- `add` unlocks the ability for each targeted player without spending an ability point; it arrives ready to use, with no cooldown running. A player who already has it is unchanged.
+- `remove` takes the unlocked ability away from each targeted player.
+
+### Item Effects
+
+```typescript
+interface ItemEffect {
+  type: 'item-add' | 'item-remove'
+  item: string                      // ItemDefinition id
+  quantity?: number                 // Default 1
+  target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
+}
+```
+
+- `item-add` gives each targeted player that many copies built from the definition and reports the gain in an inventory status line.
+- `item-remove` takes up to that many from each targeted player, unequipped copies first; a player who holds fewer loses what they have.
+- When this turn's story already handed out or took the same item (a quest reward named in the narration, for instance), the effect applies only the remainder, so the item is not granted or taken twice.
 
 ### Player Progression Effects
 
@@ -365,8 +488,8 @@ interface PlayerValueEffect {
   type: 'player-level' | 'player-experience' | 'player-skill' | 'player-attribute'
   operator: 'add' | 'subtract' | 'set'
   value: number                     // Whole number >= 0
-  skill?: string                    // Required for player-skill: a skill's id or display name from tabs/skills.json
-  attribute?: string                // Required for player-attribute: an attribute name from attributeSettings in tabs/settings.json
+  skill?: string                    // Required for player-skill: Skill id
+  attribute?: string                // Required for player-attribute: an attribute name from AttributeSettings.attributeNames
   target?: 'allPlayers' | 'satisfyingPlayers'  // Which players the effect applies to. See Per-Player Trigger Scoping
 }
 ```
@@ -375,7 +498,7 @@ Omitted `target` means all players, or the satisfying players on a `scope: 'play
 
 - `player-level` grants or removes character levels by adjusting XP where possible. Raising a level grants the XP needed to reach it, so normal level-up rewards (ability points and the like) fire. Relative operators apply against the level projected from XP already queued this turn. The result clamps between 1 and the world's max character level. Lowering below the character's current level writes the level down directly and trims XP; rewards already granted stay granted.
 - `player-experience` operates on the character's total effective XP (banked plus queued this turn), floored at 0. Level-ups resolve at end of turn through normal progression.
-- `player-skill` sets or shifts the skill's level, clamped between 0 and the world's max skill level; the skill's in-progress XP resets to 0 on every application. It updates a skill the character already has; grant a trait with skill modifiers to introduce a new skill.
+- `player-skill` sets or shifts the skill's level, clamped between 0 and the world's max skill level; the skill's in-progress XP resets to 0 on every application. A character without the skill gains it at the resulting level when that level is above 0.
 - `player-attribute` matches `attribute` against the character's own attributes and clamps the result between 0 and the world's max attribute value. The change applies as a bonus, so attribute-to-stat modifiers propagate: an attribute wired to health raises both health value and max. It adjusts attributes the character already has, and the character's attribute points stay as they were.
 
 ### NPC Relationship Effect
@@ -383,20 +506,20 @@ Omitted `target` means all players, or the satisfying players on a `scope: 'play
 ```typescript
 interface NpcRelationshipEffect {
   type: 'npc-relationship'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs). See NPC Selectors
+  npc: string                       // NPC id, or a selector (allSceneNPCs / allPartyNPCs). See NPC Selectors
   operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide'
   value: number
 }
 ```
 
-Adjusts the NPC's relationship score. The result is clamped to -100..100 and rounded to a whole number. Naming an NPC that doesn't exist is a silent no-op. With a selector the effect fans out per NPC with unchanged semantics. Pair with `npc-relationship` / `npc-relationship-stage` conditions to gate content on the resulting score or stage.
+Adjusts every party player's relationship score with the NPC. The result is clamped to -100..100 and rounded to a whole number. An id that matches no NPC is a silent no-op. With a selector the effect fans out to each NPC the same way. Pair with `npc-relationship` / `npc-relationship-stage` conditions to gate content on the resulting score or stage.
 
 ### NPC Health Effect
 
 ```typescript
 interface NpcHealthEffect {
   type: 'npc-health'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
+  npc: string                       // NPC id, or a selector (allSceneNPCs / allPartyNPCs)
   operator: 'set' | 'add' | 'subtract' | 'multiply' | 'divide'
   value: number
 }
@@ -409,7 +532,7 @@ The result clamps between 0 and the NPC's max HP. Healing clears downed/dying st
 ```typescript
 interface NpcInPartyEffect {
   type: 'npc-in-party'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
+  npc: string                       // NPC id, or a selector (allSceneNPCs / allPartyNPCs)
   operator: 'set' | 'toggle'
   value?: boolean                   // Optional for 'set'; set without a value means true
 }
@@ -422,23 +545,23 @@ Adds or removes the NPC from the party. Recruiting requires the NPC to be up: a 
 ```typescript
 interface NpcPortraitEffect {
   type: 'npc-portrait'
-  npc: string                       // Named NPC from tabs/npcs.json only
+  npc: string                       // NPC id only, no selector
   operator: 'set'
-  value: string                     // https image URL hosted on official Latitude image infrastructure
+  value: string                     // https image URL on official Latitude image infrastructure, or a key of the NPC's portraits
 }
 ```
 
-Sets the NPC's portrait image. The URL must be https and hosted on official Latitude image infrastructure; any other URL is ignored at apply time. Setting a portrait also clears the NPC's derived dialogue cutout so the new face renders everywhere.
+Sets the NPC's portrait image. The value is a URL, or a key of the NPC's `portraits` whose URL is used; either way the URL must be https and hosted on official Latitude image infrastructure, and anything else is ignored at apply time. Setting a portrait also clears the NPC's derived dialogue cutout so the new face renders everywhere.
 
 ### NPC Placement Effect
 
 ```typescript
 interface NpcPlacementEffect {
   type: 'npc-placement'
-  npc: string                       // NPC name from tabs/npcs.json, or a selector (allSceneNPCs / allPartyNPCs)
+  npc: string                       // NPC id, or a selector (allSceneNPCs / allPartyNPCs)
   operation: 'moveHere' | 'moveAway' | 'moveTo'
-  location?: string                 // Required for moveTo
-  area?: string                     // Required for moveTo
+  location?: string                 // Location id, required for moveTo
+  area?: string                     // Area id, required for moveTo
 }
 ```
 
@@ -446,7 +569,7 @@ No `operator` or `value`. Two valid shapes: `{ operation: 'moveHere' | 'moveAway
 
 - `moveHere` brings the NPC into the party's current scene and marks it known.
 - `moveAway` records where the NPC was last seen and takes it off-stage; the record survives, so the NPC can return later. While off-stage its stored location and area read as empty strings (see NPC State Conditions).
-- `moveTo` places the NPC at the named location and area. A location authored without areas uses the location name as its area label; `'Wilderness'` is a valid destination.
+- `moveTo` places the NPC at the given location and area.
 - A downed NPC stays where it is. If the party travels the same turn, the scene rebuilds afterwards and a `moveHere` may not survive the rebuild.
 
 ### Music Effects
@@ -454,7 +577,7 @@ No `operator` or `value`. Two valid shapes: `{ operation: 'moveHere' | 'moveAway
 ```typescript
 interface MusicTrackSetEffect {
   type: 'music-track-set'
-  trackId: string                   // Track id from the world's gameplay music settings
+  trackId: string                   // Key of GameplayMusicSettings.tracks
 }
 
 interface MusicTrackClearEffect {
@@ -462,7 +585,7 @@ interface MusicTrackClearEffect {
 }
 ```
 
-`music-track-set` sets a music override to that track family from the world's gameplay music settings. The override beats AI-selected music until cleared — by `music-track-clear` or by another `music-track-set`. The effect only applies when `trackId` exists in `gameplayMusicSettings.tracks`; an unknown id is ignored.
+`music-track-set` sets a music override to that track family from the world's gameplay music settings. The override beats AI-selected music until cleared — by `music-track-clear` or by another `music-track-set`. The effect only applies when `trackId` exists in `GameplayMusicSettings.tracks`; an unknown id is ignored.
 
 ### Game Ending Effects
 
@@ -479,7 +602,7 @@ Terminal effects that end the game with outcome `won` (`win-game`), `lost` (`los
 - **Game scope** (default): the whole game ends. With `othersOutcome`, the players satisfying the trigger get the effect's outcome and everyone else gets `othersOutcome`; without it, everyone shares the effect's outcome.
 - **Player scope** (`endScope: 'players'`): only the players satisfying the trigger end; the rest keep playing. When every party player has a personal outcome, the game auto-ends — with the shared outcome if unanimous, otherwise `ended`.
 - **First to land wins**: once a terminal effect has applied, later ending effects are ignored.
-- **Player-scoped ending triggers** skip players who already ended, don't fire at all if no eligible player remains, and do NOT consume the trigger's global fire count — so a non-recurring per-player ending trigger can still fire for remaining players on later turns.
+- **`scope: 'player'` triggers with `endScope: 'players'`** skip players who already ended, don't fire at all if no eligible player remains, and do NOT consume the trigger's global fire count — so a non-recurring per-player ending trigger can still fire for remaining players on later turns.
 - **After ending**: ended players can't act, can't be resurrected, and don't block others' turns. A game-wide ending stops the world accepting turns.
 - **Closing narration** is guided by the world's authored win/lose/end game instructions — paraphrased, not quoted verbatim. If story generation fails, a terse one-line fallback is shown.
 
@@ -512,9 +635,9 @@ Routing per trigger, first match wins:
 | `phase: 'planning'` | Planning (mechanics) |
 | Anything else | State |
 
-- Omitting `phase` preserves the legacy routing above. `phase: 'state'` is accepted but has no effect.
-- Set `phase: 'planning'` on a purely mechanical trigger whose effects must land before this turn's story: reacting to combat damage, resource math, or skill-check outcomes in the same turn's narration.
-- A planning trigger must be purely mechanical: `phase: 'planning'` combined with a semantic `story` or `action` condition is rejected when authoring (`story-text` and `action-text` count as mechanical and are allowed). In an already-published world such a trigger follows the routing table, so a `story` condition sends it to State and the world keeps working.
+- Omitting `phase` keeps the routing above. `phase: 'state'` is accepted but has no effect.
+- `phase: 'planning'` puts a purely mechanical trigger in the Planning mechanics slot, so its effects land before this turn's story. Use it when combat damage, resource math, or skill-check outcomes must reach the same turn's narration.
+- A planning trigger must be purely mechanical: `phase: 'planning'` combined with a semantic `story` or `action` condition is rejected when authoring (`story-text` and `action-text` count as mechanical and are allowed). A stored trigger that has both follows the routing table, so a `story` condition sends it to State.
 - An `action-success-level` condition combined with a `story` or `story-text` condition is also rejected when authoring: skill-check results are a Planning fact and this turn's story does not exist yet. Put the story check on a separate trigger.
 
 `action` / `action-text` conditions only evaluate real player inputs. Host and DM story directions are ignored by them.
@@ -524,7 +647,7 @@ Routing per trigger, first match wins:
 1. **Filter**: Remove already-fired non-recurring triggers
 2. **Mechanical check**: All mechanical conditions must pass
 3. **Semantic check**: If has semantic conditions, AI evaluates them
-4. **Fire**: If all conditions pass, effects are applied. Effects are filtered through the Effect schema and excess effects beyond the per-trigger cap are dropped at apply time — defense for malformed effects produced by trigger script writeback. Trigger count/size limits are enforced at both publish time and runtime, so scripts that grow the trigger set past the limits have all of their mutations discarded for the phase.
+4. **Fire**: If all conditions pass, effects are applied. Effects are filtered through the Effect schema and excess effects beyond the per-trigger cap are dropped at apply time — defense for malformed effects produced by trigger script writeback. Trigger count/size limits are enforced at both publish time and runtime, so a script edit that breaks a trigger's limits or the trigger count limits is rejected for that trigger, keeping the previous version.
 
 ## Per-Player Trigger Scoping
 
@@ -532,53 +655,56 @@ Triggers are party-wide by default: they fire for the party and their effects ap
 
 ### Which players a player-scoped trigger targets
 
-- **Mechanical eligibility**: the player-scoped mechanical conditions are exactly `player-level`, `player-resource`, `player-traits`, and `action-success-level`. The engine computes which players individually satisfy ALL of the trigger's player-scoped mechanical conditions. A trigger with none of these treats all players as eligible.
+- **Mechanical eligibility**: the player-scoped mechanical conditions are `player-level`, `player-resource`, `skill-value`, `player-traits`, `player-item`, and `action-success-level`, plus `action-text` on a `scope: 'player'` trigger (matching the players whose own input matches). `npc-relationship` and `npc-relationship-stage` also narrow eligibility to the players whose relationship with the NPC matches. The engine computes which players individually satisfy ALL of these conditions on the trigger. A trigger with none of them treats all players as eligible.
 - **Semantic attribution**: for semantic (`story` / `action`) conditions, the AI attributes which players the story text clearly supports, per condition. Attributions are intersected across conditions.
 - **Final target** = eligible ∩ attributed.
 - **Suppression**: if the trigger's conditions passed but no players are targetable, the trigger is suppressed entirely — it does not consume its one-shot slot, and no effects run.
 
 ### How effects apply
 
-- On a **player-scoped** trigger, `player-resource`, `player-traits`, and the player progression effects (`player-level`, `player-experience`, `player-skill`, `player-attribute`) apply to the satisfying players by default; `target: 'allPlayers'` forces everyone.
+- On a **player-scoped** trigger, `player-resource`, `player-traits`, `player-abilities`, `item-add`, `item-remove`, and the player progression effects (`player-level`, `player-experience`, `player-skill`, `player-attribute`) apply to the satisfying players by default; `target: 'allPlayers'` forces everyone.
 - On a **party-scoped** trigger, effects apply to everyone unless `target: 'satisfyingPlayers'` is set on the effect.
 - `story` effects on a fired player-scoped trigger are annotated so narration addresses the specific players.
 
-### Firing is unchanged
+### Firing
 
-Whether the trigger fires at all works the same as before: a mechanical player condition still fires when at least one player satisfies it. Scoping only changes who the effects target.
-
-## Quest Trigger Naming
-
-Triggers named `{questId}_objective` or `{questId}_objective_N` are automatically filtered out if the quest is abandoned or not accepted.
-
-Trigger names beginning `__generated_quest_progress__/` are reserved for engine-generated quest progress tracking; an authored trigger cannot use that prefix.
+Whether the trigger fires at all is the same as for a party-scoped trigger: a mechanical player condition still fires when at least one player satisfies it. Scoping only changes who the effects target.
 
 ## Cross-References
 
 | Field | References |
 |-------|------------|
-| `conditions[].entity` (known-entity) | `tabs/npcs.json`, `tabs/factions.json`, `tabs/realms.json`, `tabs/regions.json`, `tabs/locations.json` |
-| `conditions[].value` (party-*) | `tabs/realms.json`, `tabs/regions.json`, `tabs/locations.json` |
-| `conditions[].npc` (npc-relationship, npc-relationship-stage, npc-health, npc-health-percent, npc-in-scene, npc-in-party, npc-in-combat, npc-realm, npc-region, npc-location, npc-area, npc-type) | `tabs/npcs.json`, or a selector (`anySceneNPC` / `anyPartyNPC`) |
-| `conditions[].value` (npc-type) | `tabs/npc-types.json` |
-| `conditions[].value` (action-success-level) | A tier `name` in `successLevelSettings` (`tabs/settings.json`), or a stock ladder name when the world defines none |
-| `conditions[].skill` (skill-value) | `tabs/skills.json` (id or display name) |
-| `conditions[].resource` | `resourceSettings.resources` in `tabs/settings.json` |
-| `conditions[].value` (player-traits) | `tabs/traits.json` |
-| `conditions[].value` (quests-completed) | `tabs/quests.json` |
-| `conditions[].questId` (quest-status) | `tabs/quests.json` |
-| `conditions[].eventId` (narrative-event-status) | `tabs/narrative-events.json` |
-| `effects[].questId` | `tabs/quests.json` |
-| `effects[].objectiveId` (quest-objective-*) | Authored objectives on the quest in `tabs/quests.json` |
-| `effects[].eventId` (narrative-event-start) | `tabs/narrative-events.json` |
-| `effects[].value` (quest-init, quest-accept, quest-plan) | `tabs/quests.json` |
-| `effects[].entity` | `tabs/npcs.json`, `tabs/factions.json`, `tabs/realms.json`, `tabs/regions.json`, `tabs/locations.json` |
-| `effects[].value` (party-*) | `tabs/realms.json`, `tabs/regions.json`, `tabs/locations.json` |
-| `effects[].npc` (npc-relationship, npc-health, npc-in-party, npc-placement) | `tabs/npcs.json`, or a selector (`allSceneNPCs` / `allPartyNPCs`) |
-| `effects[].npc` (npc-portrait) | `tabs/npcs.json` (named NPC only) |
-| `effects[].skill` (player-skill) | `tabs/skills.json` (id or display name) |
-| `effects[].attribute` (player-attribute) | `attributeSettings` attribute names in `tabs/settings.json` |
-| `effects[].location` / `effects[].area` (npc-placement moveTo) | `tabs/locations.json` and its areas (`'Wilderness'` is also valid) |
-| `effects[].trackId` (music-track-set) | `gameplayMusicSettings.tracks` in `tabs/settings.json` (validated) |
-| `effects[].resource` | `resourceSettings.resources` in `tabs/settings.json` |
-| `effects[].value` (player-traits) | `tabs/traits.json` |
+| `conditions[].entity` (known-entity) | `NPC`, `Faction`, `Realm`, `Region`, `Location` id |
+| `conditions[].value` (party-*) | `Realm`, `Region`, `Location`, `Area` ids |
+| `conditions[].npc` (npc-relationship, npc-relationship-stage, npc-health, npc-health-percent, npc-in-scene, npc-in-party, npc-in-combat, npc-realm, npc-region, npc-location, npc-area, npc-type) | `NPC` id, or a selector (`anySceneNPC` / `anyPartyNPC`) |
+| `conditions[].value` (npc-realm, npc-region, npc-location, npc-area) | `Realm`, `Region`, `Location`, `Area` ids |
+| `conditions[].value` (npc-type) | `NPCType` id |
+| `conditions[].value` (action-success-level) | A tier `name` in `SuccessLevelSettings.tiers`, or a stock ladder name when the world defines none |
+| `conditions[].value` (npc-relationship-stage) | A stage `name` in `RelationshipStages` |
+| `conditions[].skill` (skill-value) | `Skill` id |
+| `conditions[].resource` | `Resource` id |
+| `conditions[].value` (player-traits) | `Trait` id |
+| `conditions[].value` (quests-completed) | `Quest` id |
+| `conditions[].questId` (quest-status) | `Quest` id |
+| `conditions[].eventId` (narrative-event-status) | `NarrativeEvent` id |
+| `conditions[].item` (player-item) | `ItemDefinition` id |
+| `conditions[].value` (story-start) | `StoryStart` id |
+| `effects[].item` (item-add, item-remove) | `ItemDefinition` id |
+| `effects[].value` (player-abilities) | `Ability` id |
+| `effects[].location` (location-hidden, location-move, location-image) | `Location` id |
+| `effects[].area` (location-image) | One of that location's `Area` ids |
+| `effects[].region` (location-move) | `Region` id |
+| `effects[].questId` | `Quest` id |
+| `effects[].objectiveId` (quest-objective-*) | `Objective` id listed in that quest's `objectives` |
+| `effects[].eventId` (narrative-event-start) | `NarrativeEvent` id |
+| `effects[].value` (quest-init, quest-accept, quest-plan) | `Quest` id |
+| `effects[].entity` | `NPC`, `Faction`, `Realm`, `Region`, `Location` id |
+| `effects[].value` (party-*) | `Realm`, `Region`, `Location`, `Area` id |
+| `effects[].npc` (npc-relationship, npc-health, npc-in-party, npc-placement) | `NPC` id, or a selector (`allSceneNPCs` / `allPartyNPCs` / `satisfyingNPCs`) |
+| `effects[].npc` (npc-portrait) | `NPC` id only |
+| `effects[].skill` (player-skill) | `Skill` id |
+| `effects[].attribute` (player-attribute) | `AttributeSettings.attributeNames` |
+| `effects[].location` / `effects[].area` (npc-placement moveTo) | `Location` id and one of its `Area` ids |
+| `effects[].trackId` (music-track-set) | Key of `GameplayMusicSettings.tracks` (validated) |
+| `effects[].resource` | `Resource` id |
+| `effects[].value` (player-traits) | `Trait` id |

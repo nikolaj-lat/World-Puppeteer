@@ -9,7 +9,7 @@ Rules for the orchestrator when editing project configuration files.
 
 ## Propose Before Applying
 
-- **Always propose changes before making them.** Describe what you intend to edit and why, then wait for approval. Never silently modify skills, agents, references, or scripts.
+- **Always propose changes before making them.** Describe what you intend to edit and why, then wait for approval. Never silently modify skills, agents, references, or the World Puppeteer code.
 - **Always use Edit, never Write.** Use the Edit tool for targeted changes. Never use Write to overwrite an entire file — it destroys context and risks clobbering content.
 
 ## When Editing Agents or Skills
@@ -22,12 +22,12 @@ Rules for the orchestrator when editing project configuration files.
   ├── skills/{name}/
   │   ├── SKILL.md
   │   └── references/{name}-reference.md
-  └── scripts/
+  └── world-puppeteer/
   ```
-- **Naming must align.** Agent name = skill name = folder name = `tabs/*.json` filename (without extension). Use kebab-case for multi-word names.
+- **Naming must align.** Agent name = skill name = folder name, in kebab-case. An agent that edits one schema type takes that type's name in plural (`NPCType` → `npc-types`). An agent that edits several settings components takes the name of what they have in common (`settings`, `archetypes`).
 - **Agents are minimal.** Frontmatter + one line about what it edits + chaining rules. Don't duplicate skill content.
-- **Skills are opinionated.** Required/Conditional/Never field tables, formats with placeholders, TypeScript schema, link to reference.
-- **References are constant.** Full schema with `✅/⚠️/❌` annotations, cross-reference tables, edge cases. References document what the system supports — they are neutral and never opinionated.
+- **Skills are opinionated.** Required/Conditional/Never field tables, formats with placeholders, link to reference.
+- **References are constant.** Every field with `✅/⚠️/❌` annotations, cross-reference tables, edge cases. References document what the system supports — they are neutral and never opinionated.
 - **Always create both.** Never create an agent without a skill or vice versa.
 
 ## Never Add Examples

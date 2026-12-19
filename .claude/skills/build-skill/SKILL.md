@@ -7,7 +7,7 @@ agent: build-skill
 
 # Build Skill
 
-Create skills for editing `tabs/*.json` config files.
+Create skills for shaping a world component through the World Puppeteer tools. Field names, types, enums and refs come from `.claude/world-puppeteer/schema.ts`; skills and references describe what the fields mean and how to fill them.
 
 ## File Structure
 
@@ -32,7 +32,7 @@ agent: {name}
 
 # {Title}
 
-Edit `tabs/{name}.json`.
+Shape `{Component}` entities through the World Puppeteer tools (`describe {Component}` lists the fields).
 
 ## Required Fields
 
@@ -57,14 +57,6 @@ Omit these fields (auto-set or unused):
 
 Format: "{template with [placeholders]}"
 
-## Schema
-
-\`\`\`typescript
-interface {Type} {
-  field: type
-}
-\`\`\`
-
 ## Reference
 
 For detailed documentation, see [{name}-reference.md](references/{name}-reference.md).
@@ -83,11 +75,11 @@ skills:
   - {name}
 ---
 
-You create and edit {plural} in `tabs/{name}.json`.
+You create and edit {plural} (the `{Component}` component) through the World Puppeteer tools.
 
 ## Chaining
 
-If `{cross-reference}` doesn't exist in `tabs/{other}.json`, spawn **{other}** agent in parallel.
+If `{cross-reference}` needs a {Other} that doesn't exist yet (`find {Other}`), spawn **{other}** agent in parallel.
 ```
 
 ## Reference Template
@@ -95,18 +87,16 @@ If `{cross-reference}` doesn't exist in `tabs/{other}.json`, spawn **{other}** a
 ```markdown
 # {Title} Reference
 
-Complete documentation for `tabs/{name}.json`.
+Complete documentation for the `{Component}` component. Field names match schema.ts exactly.
 
-## Schema
+## Fields
 
-\`\`\`typescript
-interface {Type} {
-  field: type                     // ✅ Description
-  field?: type                    // ✅ Description with cross-ref to {other}.json
-  field?: type                    // ⚠️ Calculated from X if undefined
-  field: type                     // ❌ Always set to X
-}
-\`\`\`
+| Field | | Notes |
+|-------|---|-------|
+| `field` | ✅ | Description |
+| `field` | ✅ | Description; holds a {Other} id |
+| `field` | ⚠️ | Calculated from X if unset |
+| `field` | ❌ | Always set to X |
 
 ### Legend
 
@@ -114,13 +104,11 @@ interface {Type} {
 - ⚠️ **Calculated default**: Has fallback logic if not predefined
 - ❌ **Always overwritten**: Set by initialization regardless of what exists in config
 
-## {Related Schema if needed}
+## {Related object if needed}
 
-\`\`\`typescript
-interface {RelatedType} {
-  field: type                     // Description
-}
-\`\`\`
+| Field | | Notes |
+|-------|---|-------|
+| `field` | ✅ | Description |
 
 {Prose explanation of how it works, stacking rules, etc.}
 
@@ -142,7 +130,7 @@ Reads `inputField` and generates: outputField1, outputField2, outputField3. Sets
 
 | Field | References |
 |-------|------------|
-| `field` | `tabs/{other}.json` |
+| `field` | `{Other}` id |
 ```
 
 ## Principles
@@ -155,9 +143,9 @@ Reads `inputField` and generates: outputField1, outputField2, outputField3. Sets
 
 **Reference ({name}-reference.md)** - Comprehensive and neutral
 - Everything the system supports
-- Full schema with all fields
+- Every field of the component
 - Edge cases and defaults
-- Cross-references and limits
+- Cross-references, ranges and enums (never text lengths: the database reports those)
 
 **Agent ({name}.md)** - Minimal orchestration
 - One-line description of when to use
@@ -168,4 +156,4 @@ Reads `inputField` and generates: outputField1, outputField2, outputField3. Sets
 
 - Skill name = agent name = folder name
 - Use kebab-case for multi-word names
-- Match the tabs/*.json filename when possible
+- Match the component name when possible

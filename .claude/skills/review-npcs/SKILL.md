@@ -7,14 +7,14 @@ agent: review-npcs
 
 # Review NPCs
 
-Perform a thorough narrative review of all NPCs. Run `node .claude/scripts/review-npcs.js` to get stripped narrative data, then analyze.
+Perform a thorough narrative review of all NPCs. Call the World Puppeteer `review` tool to get their narrative text, then analyze.
 
 ## Setup
 
-1. Run `node .claude/scripts/review-npcs.js` — outputs NPC narrative text with world-background and entity name lists
+1. Call `review` — returns every NPC as narrative text (with its type, faction and location names) plus the world background
 2. Read the full output carefully
 3. Analyze across all four domains below
-4. Write findings to `stuff/npc-review.md`
+4. Write findings to `npc-review.md` in the active world's folder (`.claude/worlds/<slug>/`)
 
 ## Domain 1: Internal Consistency
 

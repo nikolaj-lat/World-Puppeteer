@@ -1,34 +1,5 @@
 {
-  "lastSyncedVersion": "v2.46.2",
-  "schemaVersion": "V36",
-  "mods": {
-    "ai-instructions": {
-      "Meteion/Sonnet Plus: Story Instruction Set": {
-        "shortId": "zSPtWkM96eXW",
-        "version": 9
-      },
-      "Meteion/Cliche Filter Plus": {
-        "shortId": "0bt3nPRLuqvh",
-        "version": 13
-      },
-      "Sephii/Intent Brain": {
-        "shortId": "O54Ae4LfHaYb",
-        "version": 3
-      },
-      "Sephii/Enhanced Quest Generation Guidance Instructions": {
-        "shortId": "4oG5VwpUH4lW",
-        "version": 2
-      },
-      "Sephii/Enhanced NPC Details": {
-        "shortId": "0atz0zSoRSXV",
-        "version": 3
-      }
-    },
-    "name-filter-settings": {
-      "Meteion/Cliche Filter Plus": {
-        "shortId": "0bt3nPRLuqvh",
-        "version": 13
-      }
-    }
-  }
+  "alpha": "v39.20",
+  "beta": "v39.14",
+  "production": "v39.14"
 }

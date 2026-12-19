@@ -8,6 +8,6 @@ skills:
   - world-background
 ---
 
-You edit the world background in `tabs/world-background.json`.
+You edit the world background (`worldBackground` in the `StorySettings` world setting on entity `world`) through the World Puppeteer tools.
 
-Read the world-background skill for schema and creative guidance.
+Read the world-background skill for creative guidance.

@@ -1,103 +1,21 @@
 {
   "permissions": {
-    "allow": [
-      "Read",
-      "Edit",
-      "Write",
-      "Glob",
-      "Grep",
-      "WebSearch",
-      "WebFetch"
-    ]
+    "allow": ["Read", "Edit", "Write", "Glob", "Grep", "WebSearch", "WebFetch", "mcp__world-puppeteer__*"],
+    "deny": ["Read(/.claude/secrets.env)"]
   },
   "cleanupPeriodDays": 99999,
   "hooks": {
     "SessionStart": [
       {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/create-tabs.js"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/create-checklist.js"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/create-secrets.js"
-          }
-        ]
-      },
-      {
-        "matcher": "compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/post-compact.js"
-          }
-        ]
-      }
-    ],
-    "SubagentStart": [
-      {
-        "matcher": "count",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/count.js"
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/check-background-agents.js"
-          }
-        ]
+        "hooks": [{ "type": "command", "command": "node --disable-warning=ExperimentalWarning \"$CLAUDE_PROJECT_DIR/.claude/world-puppeteer/hooks.ts\" session-start" }]
       }
     ],
     "PreToolUse": [
       {
         "matcher": "Bash|Read|Edit|Write|Grep|NotebookEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/guard-secrets.js"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/post-edit-validate.js"
-          }
-        ]
-      },
-      {
-        "matcher": "Task",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node $CLAUDE_PROJECT_DIR/.claude/scripts/agent-completed.js"
-          }
-        ]
+        "hooks": [{ "type": "command", "command": "node --disable-warning=ExperimentalWarning \"$CLAUDE_PROJECT_DIR/.claude/world-puppeteer/hooks.ts\" guard" }]
       }
     ]
-  }
+  },
+  "enabledMcpjsonServers": ["world-puppeteer"]
 }

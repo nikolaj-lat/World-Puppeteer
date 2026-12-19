@@ -19,4 +19,6 @@ config.json
 .claude/skills/archetypes/references/archetype-overrides.md
 .claude/skills/npcs/references/voice-previews-old
 .claude/skills/npcs/references/voice-tags.md
-.claude/scripts/build-region-schematic.mjs
+
+# World Puppeteer 2.0 worlds
+.claude/worlds/

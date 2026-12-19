@@ -7,7 +7,7 @@ agent: charts
 
 # Charts
 
-Generate a mermaid flowchart from triggers.json. Output to `stuff/trigger-chart.html`.
+Generate a mermaid flowchart from the active world's triggers. Output to `.claude/worlds/<slug>/notes/trigger-chart.html` (the active slug is in `.claude/worlds/active`).
 
 ## Design Principles
 
@@ -123,11 +123,11 @@ end
 
 ## Steps
 
-1. Read triggers file (default: `tabs/triggers.json`)
+1. Read the triggers: `overview` lists the keys only one side holds, written and never read or read and never written; `find` TriggerDefinition (and QuestTrigger for quest-owned triggers), then `read` each, which names every quest, event and place it points at and the triggers that read the keys it writes
 2. Categorize triggers by purpose (setup, selection, gameplay, context)
 3. Identify decision points and branching conditions
 4. Extract reference data (characters, locations, items) for sidebars
 5. Build flowchart with labeled subgraphs
 6. Connect sections with meaningful flow
-7. Write to `stuff/trigger-chart.html`
+7. Write to `.claude/worlds/<slug>/notes/trigger-chart.html`
 8. Open in browser

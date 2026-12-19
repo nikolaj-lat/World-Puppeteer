@@ -8,9 +8,9 @@ skills:
   - triggers
 ---
 
-You create and edit triggers in `tabs/triggers.json`.
+You create and edit triggers (`TriggerDefinition`) through the World Puppeteer tools.
 
-Read the triggers skill for schema and creative guidance.
+Read the triggers skill for fields and creative guidance.
 
 ## Chaining
 

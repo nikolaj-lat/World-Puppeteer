@@ -1,157 +1,138 @@
 # Settings Reference
 
-Complete documentation for `tabs/settings.json`.
-
-## AttributeSettings Schema
-
-```typescript
-interface AttributeSettings {
-  attributeNames: string[]                    // ✅ Thematic attribute names for the world
-  startingAttributeValue: number              // ✅ Base attribute value (balanced: 0)
-  startingAttributePoints: number             // ✅ Points to allocate at creation (balanced: 0)
-  maxStartingAttribute: number                // ✅ Hard cap at creation (balanced: 0)
-  attributeBonusModifier: number              // ✅ Multiplier for attribute bonus to checks (balanced: 2.5)
-  lowAttributeThreshold: number               // ✅ Below this grants weakness traits (balanced: 8)
-  lowAttributeTraits: Record<string, string>  // ✅ Weakness descriptions per attribute (required; use {} for none)
-  attributeStatModifiers: Record<string, AttributeStatModifier>  // ✅ Keyed by attribute name (required; use {} for none)
-  attributeDamageModifiers?: Record<string, number>  // ✅ Per-point % bonus to OUTGOING damage, keyed by attribute. e.g. { strength: 1 } = +1% damage per point of strength. Use positive values; negative values are ignored
-  attributeDamageReductionModifiers?: Record<string, number> // ✅ Per-point % reduction to INCOMING damage, keyed by attribute. e.g. { dexterity: 1 } = -1% damage taken per point of dexterity. Use positive values; negative values are ignored
-}
-
-interface AttributeStatModifier {
-  variable: string                            // Resource name (e.g. 'health' or custom resource)
-  amount: number                              // Bonus per attribute point
-}
-```
+Every settings group is its own component on the entity `world` (`get world`, `set world`). Voice presets are `WorldVoice` entities. `describe <Component>` gives the field schema; this file describes what each field does.
 
 ### Legend
 
 - ✅ **Predefine-able**: Can be set in config, used directly
+- ⚠️ **Calculated default**: Has fallback logic if not predefined
 
-## SkillSettings Schema
+## AttributeSettings
 
-```typescript
-interface SkillSettings {
-  trainingCooldown: number                    // ✅ Ticks between training (balanced: 10)
-  skillBonusModifier: number                  // ✅ Multiplier for skill level to checks (balanced: 1)
-  maxSkillLevel: number                       // ✅ Maximum skill level (balanced: 999)
-  maxSkillSuccessLevel: number                // ✅ Maximum absolute contribution any single skill, attribute, ability, random roll, or context modifier can make to a success check (balanced: 999)
-  startingXPToLevelUpSkill: number            // ✅ XP for first skill level (balanced: 50)
-  additionalXPRequiredPerSkillLevel: number   // ✅ Additional XP per level (balanced: 50)
-  baseXPFromSkillUpgrade: number              // ✅ Bonus XP on skill level-up (balanced: 100)
-  charXPPerSkillLevel: number                 // ✅ Character XP from skill progression (balanced: 100)
-  baseChanceToLearnNewSkill: number           // ✅ Learning success rate 0-1 (balanced: 1)
-  skillLearningBonusModifier: number          // ✅ Attribute contribution to learning (balanced: 1)
-  xpFromNewSkill: number                     // ✅ Character XP awarded when learning a new skill (balanced: 200)
-  skillTypeDifficultyBonus: Record<string, number>  // ✅ Bonus by skill type, always include "none": 0
-  skillXPRewards: SkillXPRewards              // ✅ XP amounts by impact size
-  newSkillGenerationEnabled: boolean          // ✅ Allow AI to invent skills beyond the config (default: true)
-}
+| Field | | Notes |
+|-------|---|-------|
+| `attributeNames` | ✅ | Thematic attribute names for the world |
+| `startingAttributeValue` | ✅ | Base attribute value (balanced: 0) |
+| `startingAttributePoints` | ✅ | Points to allocate at creation (balanced: 0) |
+| `maxStartingAttribute` | ✅ | Hard cap at creation (balanced: 0) |
+| `attributeBonusModifier` | ✅ | Multiplier for attribute bonus to checks (balanced: 2.5) |
+| `lowAttributeThreshold` | ✅ | Below this grants weakness traits (balanced: 8) |
+| `lowAttributeTraits` | ✅ | Weakness descriptions keyed by attribute (required; use `{}` for none) |
+| `attributeStatModifiers` | ✅ | Keyed by attribute name; each a list of `{ variable, amount }`: `variable` is a Resource id (`find Resource`), `amount` the bonus to that resource's max and value per attribute point (required; use `{}` for none). Character creation looks the resource up by id |
+| `attributeDamageModifiers` | ✅ | Optional. Per-point % bonus to OUTGOING damage, keyed by attribute. Use positive values; negative values are ignored |
+| `attributeDamageReductionModifiers` | ✅ | Optional. Per-point % reduction to INCOMING damage, keyed by attribute. Use positive values; negative values are ignored |
 
-interface SkillXPRewards {
-  small: number                               // ✅ XP for small impact (balanced: 50)
-  medium: number                              // ✅ XP for medium impact (balanced: 100)
-  large: number                               // ✅ XP for large impact (balanced: 150)
-  huge: number                                // ✅ XP for huge impact (balanced: 200)
-}
-```
+## SkillSettings
 
-## LocationSettings Schema
+| Field | | Notes |
+|-------|---|-------|
+| `trainingCooldown` | ✅ | Ticks between training (balanced: 10) |
+| `skillBonusModifier` | ✅ | Multiplier for skill level to checks (balanced: 1) |
+| `maxSkillLevel` | ✅ | Maximum skill level (balanced: 999) |
+| `maxSkillSuccessLevel` | ✅ | Maximum absolute contribution any single skill, attribute, ability, random roll, or context modifier can make to a success check (balanced: 999) |
+| `startingXPToLevelUpSkill` | ✅ | XP for first skill level (balanced: 50) |
+| `additionalXPRequiredPerSkillLevel` | ✅ | Additional XP per level (balanced: 50) |
+| `baseXPFromSkillUpgrade` | ✅ | Bonus XP on skill level-up (balanced: 100) |
+| `charXPPerSkillLevel` | ✅ | Character XP from skill progression (balanced: 100) |
+| `baseChanceToLearnNewSkill` | ✅ | Learning success rate 0-1 (balanced: 1) |
+| `skillLearningBonusModifier` | ✅ | Attribute contribution to learning (balanced: 1) |
+| `xpFromNewSkill` | ✅ | Character XP awarded when learning a new skill (balanced: 200) |
+| `skillTypeDifficultyBonus` | ✅ | Bonus by skill type; a type missing from the record counts as 0 |
+| `skillXPRewards` | ✅ | XP amounts by impact size: `small` (balanced: 50), `medium` (100), `large` (150), `huge` (200) |
+| `newSkillGenerationEnabled` | ✅ | Allow AI to invent skills beyond the config (default: true) |
 
-```typescript
-interface LocationSettings {
-  regionSize: number                          // ✅ Region size in km (balanced: 100). Location x/y must stay within half this value of the origin; farther placements are flagged as off the map
-  simpleRadius: number                        // ✅ Simple interaction radius in km (balanced: 5)
-  complexRadius: number                       // ✅ Complex interaction radius in km (balanced: 10)
-  regionLocationCount: number                 // ✅ Locations per region (world-specific)
-  avgTravelDistance: number                   // ✅ Average distance between locations (balanced: 40)
-  minTravelDistance: number                   // ✅ Minimum distance between locations (balanced: 20)
-  newRegionGenerationEnabled: boolean         // ✅ Whether the engine pre-generates adjacent regions as players approach boundaries (default: true). Set false to keep the world bounded to predefined regions only.
-  encountersEnabled: boolean                  // ✅ Whether random wilderness encounters can interrupt travel between locations (default: false)
-  regionMapBorderFeatheringEnabled?: boolean  // ✅ Whether region map images use the feathered border and rounded frame treatment (default: false)
-}
-```
+## LocationSettings
 
-Removed: `regionFactionCount`. The engine no longer generates factions (see the factions skill), so nothing reads this field; drop it from existing configs.
+| Field | | Notes |
+|-------|---|-------|
+| `regionSize` | ✅ | Region size in km (balanced: 100). Location x/y must stay within half this value of the origin; farther placements are flagged as off the map |
+| `simpleRadius` | ✅ | Map radius of AI-generated locations (balanced: 5) |
+| `complexRadius` | ✅ | Other bound of the radius range for locations in AI-generated regions (balanced: 10) |
+| `regionLocationCount` | ✅ | Locations per region (world-specific) |
+| `avgTravelDistance` | ✅ | Default distance of a travel move and distance covered per turn (balanced: 40) |
+| `minTravelDistance` | ✅ | Encounter-free distance beyond the current location's edge (balanced: 20) |
+| `newRegionGenerationEnabled` | ✅ | Whether the engine pre-generates adjacent regions as players approach boundaries (default: true). Set false to keep the world bounded to predefined regions only |
+| `encountersEnabled` | ✅ | Whether random wilderness encounters can interrupt travel between locations (default: false) |
+| `regionMapBorderFeatheringEnabled` | ✅ | Whether region map images use the feathered border and rounded frame treatment (default: false) |
 
-## ItemSettings Schema
+## ItemSettings
 
-```typescript
-interface ItemSettings {
-  currencyName: string                        // ✅ Thematic currency name (world-specific)
-  startingItems: StartingItem[]               // ✅ Items at character creation (balanced: [])
-  itemCategories: string[]                    // ✅ Must include "Armor", "Consumable"
-  itemSlots: ItemSlot[]                       // ✅ Must include 7 armor slots
-}
+| Field | | Notes |
+|-------|---|-------|
+| `currencyName` | ✅ | Thematic currency name (world-specific) |
+| `startingItems` | ✅ | Items at character creation (balanced: `[]`). Each `{ item, quantity }`: `item` is an `ItemDefinition` id |
+| `itemCategories` | ✅ | Item categories; `ItemDefinition.category` names one |
+| `itemSlots` | ✅ | Each `{ slot, category, quantity }`: slot name, a category from `itemCategories`, max items in the slot |
+| `tiers` | ✅ | Required. The world's item tiers, keyed by a stable tier id (lowercase letters, digits, `_` or `-`, starting with a letter). Items name a tier by this id. See Item Tiers |
+| `tierGenerationEnabled` | ⚠️ | Whether the AI assigns tiers and estimated values to items it creates (default: true). A player's own item-tier preference takes precedence. Off, the AI keeps creating items without tiers or values; authored tiers stay |
+| `imageGenerationEnabled` | ✅ | Whether the engine generates images for items that have no authored image (default: true). A player's own item-image preference takes precedence |
 
-interface StartingItem {
-  name: string                                // Item key from items.json
-  quantity: number                            // Number of items
-}
+### Item Tiers
 
-interface ItemSlot {
-  slot: string                                // Slot name (head, chest, etc.)
-  category: string                            // Category from itemCategories
-  quantity: number                            // Max items in slot
-}
-```
+Each entry of `ItemSettings.tiers`:
 
-## CombatSettings Schema
+| Field | | Notes |
+|-------|---|-------|
+| `displayName` | ✅ | Player-facing tier name shown with the item; distinct across tiers |
+| `color` | ✅ | Six-digit hex color shown with the item; visually distinct across tiers |
+| `description` | ✅ | What items of this tier are, relative to the world. The AI receives it when classifying and creating items |
+| `rarityGuidance` | ✅ | How available items of this tier are and where they turn up. The AI receives it |
+| `generationAllowed` | ✅ | Whether the AI may assign this tier to new items. `false` keeps the tier for creator-placed items only |
+| `valueRange` | ✅ | `{ min, max }`: whole-number value per item in world currency. An item's `estimatedValue` sits inside it; AI-assigned values are clamped into it |
+| `bonusPolicy` | ✅ | Optional limits on AI-generated and refined bonuses for items of this tier (below) |
 
-```typescript
-interface CombatSettings {
-  baseCombatXP: number                        // ✅ Base XP for combat victory (balanced: 200)
-  minCombatXP: number                         // ✅ Minimum XP from combat (balanced: 50)
-  abilityCooldown: number                     // ✅ Cooldown given to AI-generated (learned) abilities, and the minimum turns between learning new ones. Does NOT affect predefined abilities (balanced: 0)
-  abilityBonus: number                        // ✅ Default bonus given to AI-generated (learned) abilities. Does NOT scale predefined abilities, which use their own authored bonus (balanced: 10)
-  npcDailyHealingAmount: number               // ✅ NPC healing per day (balanced: 999)
-  damageTypes: string[]                       // ✅ Available damage types (world-specific). Use lowercase ASCII — matching against vulnerabilities/resistances/immunities is case-sensitive and unnormalized, so "Fire" ≠ "fire" and mismatches fail silently
-  damageTypePresentation: Record<string, DamageTypePresentation>  // ✅ UI presentation per damage type, keyed by a damageTypes entry (required; use {} for none)
-}
+| `bonusPolicy` field | | Notes |
+|-------|---|-------|
+| `initialMaximumPicks` | ⚠️ | Most bonus picks a newly generated equippable item of this tier can carry. When omitted: 2 for a tier with id `artisan`, 3 for `special`, 4 for `legendary`, otherwise 1 |
+| `refinedMaximumPicks` | ✅ | Turns on refinement for this tier: an owned equippable item can gain one bonus pick at a time through play, up to this total, with at most two picks per bonus type. At least `initialMaximumPicks`. Needs `generationAllowed` and tier generation on. Omitted = no refinement |
+| `allowedBonuses` | ✅ | Optional allow-list of `{ type, variable, min?, max? }`. Generated and refined bonuses must match an entry's type and target, with a per-pick value inside `min`/`max` when set. `variable` follows the item bonus rules: a Resource id, a Skill id, an attribute name, or `damage` / `armor` |
 
-interface DamageTypePresentation {
-  emoji?: string                              // ✅ Emoji shown next to the damage type in combat UI. Emoji characters only; text is rejected
-}
-```
+A pick is one bonus entry; the engine merges picks with the same type and target into one entry and records the count in the bonus's `pickCount`. Bonuses that don't fit the policy are dropped from generated items. Non-equippable items get no bonuses. Authored items keep exactly what the creator wrote.
 
-## OtherSettings Schema
+## CombatSettings
 
-```typescript
-interface OtherSettings {
-  npcHealthPerLevel: number                   // ✅ NPC HP per level (balanced: 10)
-  npcMinHealth: number                        // ✅ NPC base HP (balanced: 0)
-  visualNovelModeByDefault?: boolean          // ✅ Applied once when a player first enters the game; unset lets the player's own device preference decide
-}
-```
+| Field | | Notes |
+|-------|---|-------|
+| `tierXPRewards` | ✅ | XP for defeating an NPC, keyed by NPC tier: `trivial`, `weak`, `average`, `strong`, `elite`, `boss`, `mythic`. Each player receives the tier's XP × (1 + 0.1 × (NPC level − player level)), rounded, at least 1: +10% per level the NPC is above the player, −10% per level below. An NPC without a tier pays the `average` reward |
+| `abilityTiers` | ✅ | Tiers for AI-learned abilities, each `{ id, name, cooldown, bonus, guidance? }`: unique id and name, cooldown in whole turns, bonus to skill checks (at most `maxSkillSuccessLevel`), and guidance on when the tier fits. When a character learns an ability, the AI picks a tier using the guidance and the significance of the event, and the ability gets that tier's fixed cooldown and bonus. Requires `defaultTierId` |
+| `defaultTierId` | ✅ | `id` of the tier used when the AI is unsure or names a tier that doesn't exist. Requires `abilityTiers` |
+| `abilityLearningInterval` | ⚠️ | Minimum turns between a character's learned abilities. Falls back to `abilityCooldown` when unset |
+| `abilityCooldown` | ✅ | Without valid `abilityTiers` / `defaultTierId`, the cooldown of every AI-learned ability (one Standard tier). Also the learning interval when `abilityLearningInterval` is unset. Does NOT affect predefined abilities (balanced: 0) |
+| `abilityBonus` | ✅ | Without valid `abilityTiers` / `defaultTierId`, the bonus of every AI-learned ability (one Standard tier, capped at `maxSkillSuccessLevel`). Does NOT scale predefined abilities, which use their own authored bonus (balanced: 10) |
+| `npcDailyHealingAmount` | ✅ | NPC healing per day (balanced: 999) |
+| `damageTypes` | ✅ | Available damage types (world-specific). Use lowercase ASCII: matching against vulnerabilities/resistances/immunities is case-sensitive and unnormalized, so "Fire" ≠ "fire" and mismatches fail silently |
+| `damageTypePresentation` | ✅ | UI presentation keyed by a `damageTypes` entry (required; use `{}` for none). Each `{ emoji }`: emoji shown next to the damage type in combat UI. Emoji characters only; text is rejected |
 
-Player HP scaling lives on the health resource in `resourceSettings` — `maxValue` is the level-1 maximum and `gainPerLevel` is the per-level growth. See the Resource schema in the ai-instructions reference.
+## OtherSettings
 
-## ProgressionSettings Schema
+| Field | | Notes |
+|-------|---|-------|
+| `npcHealthPerLevel` | ✅ | NPC HP per level (balanced: 10) |
+| `npcMinHealth` | ✅ | NPC base HP (balanced: 0) |
+| `visualNovelModeByDefault` | ✅ | Applied once when a player first enters the game; unset lets the player's own device preference decide |
+| `alwaysRunNPCIntents` | ✅ | `true` or unset: NPCs decide their actions every turn. `false`: NPCs decide actions only on combat turns. Fixed for a game once it starts; a game that started combat-only stays that way, and the platform can start a game combat-only even when the world says `true` |
 
-Required section controlling character XP, level-ups, and what each level-up grants. Validation surfaces errors for bad values; if an invalid value slips into a saved config anyway, the engine silently falls back to that field's default when the game loads.
+Player HP scaling lives on the health `Resource` (`isHealth: true`): `maxValue` is the level-1 maximum and `gainPerLevel` is the per-level growth. See the Resource fields in the ai-instructions reference.
 
-```typescript
-interface ProgressionSettings {
-  startingCharacterLevelUpRequirement: number // ✅ XP required to reach level 2 (balanced: 500)
-  extraRequiredXPPerCharacterLevel: number    // ✅ Additional XP added per subsequent level; 0 = flat curve (balanced: 100)
-  maxCharacterLevel: number                   // ✅ Leveling stops at this level (balanced: 999)
-  abilityPointEveryLevels: number             // ✅ Grant ability points every N levels (balanced: 1)
-  abilityPointsPerGrant: number               // ✅ Ability points per grant (balanced: 1)
-  attributePointEveryLevels: number           // ✅ Grant attribute points every N levels (balanced: 5)
-  attributePointsPerGrant: number             // ✅ Attribute points per grant (balanced: 1)
-  maxAttributeValue: number                   // ✅ Cap on any attribute raised by spending points (balanced: 999)
-  traitPickEveryLevels: number                // ✅ Grant trait picks every N levels (balanced: 10)
-  traitPicksPerGrant: number                  // ✅ Trait picks per grant (balanced: 1)
-  locationDiscoveryXP: number                 // ✅ XP each party member gains on first entering an area (balanced: 10)
-  levelUpTraitPool: string[]                  // ✅ Trait names offered on level-up trait picks (balanced: [])
-  milestoneTitles: MilestoneTitle[]           // ✅ Titles granted at exact levels (balanced: Initiate@1, Adept@10, Veteran@20, Expert@30, Master@40, Legend@50)
-}
+## ProgressionSettings
 
-interface MilestoneTitle {
-  levelGranted: number                        // Level at which the title is granted (unique positive integer)
-  title: string                               // Displayed title (non-blank)
-}
-```
+Required. Controls character XP, level-ups, and what each level-up grants. Validation surfaces errors for bad values; if an invalid value slips into a saved config anyway, the engine silently falls back to that field's default when the game loads.
+
+| Field | | Notes |
+|-------|---|-------|
+| `startingCharacterLevelUpRequirement` | ✅ | XP required to reach level 2 (balanced: 500) |
+| `extraRequiredXPPerCharacterLevel` | ✅ | Additional XP added per subsequent level; 0 = flat curve (balanced: 100) |
+| `maxCharacterLevel` | ✅ | Leveling stops at this level (balanced: 999) |
+| `abilityPointEveryLevels` | ✅ | Grant ability points every N levels (balanced: 1) |
+| `abilityPointsPerGrant` | ✅ | Ability points per grant (balanced: 1) |
+| `attributePointEveryLevels` | ✅ | Grant attribute points every N levels (balanced: 5) |
+| `attributePointsPerGrant` | ✅ | Attribute points per grant (balanced: 1) |
+| `maxAttributeValue` | ✅ | Cap on any attribute raised by spending points (balanced: 999) |
+| `traitPickEveryLevels` | ✅ | Grant trait picks every N levels (balanced: 10) |
+| `traitPicksPerGrant` | ✅ | Trait picks per grant (balanced: 1) |
+| `locationDiscoveryXP` | ✅ | XP each party member gains on first entering an area (balanced: 10) |
+| `levelUpTraitPool` | ✅ | `Trait` ids offered on level-up trait picks (balanced: `[]`) |
+| `milestoneTitles` | ✅ | Titles granted at exact levels, each `{ levelGranted, title }`: level at which the title is granted (unique positive integer) and the displayed title (non-blank). Balanced: Initiate@1, Adept@10, Veteran@20, Expert@30, Master@40, Legend@50 |
 
 ### XP Curve
 
@@ -181,95 +162,63 @@ Titles are granted only when a level is hit exactly — a skipped milestone leve
 
 ### Constraints
 
-Every numeric field must be a positive whole number, except `extraRequiredXPPerCharacterLevel` which may be 0 (non-negative). `levelUpTraitPool` entries must name existing traits.
+Every numeric field must be a positive whole number, except `extraRequiredXPPerCharacterLevel` which may be 0 (non-negative). `levelUpTraitPool` entries must be ids of existing traits.
 
-## characterCreationMusic
+## CharacterCreationMusic
 
-```typescript
-characterCreationMusic?: 'fantasy' | 'nonfantasy'  // ✅ Background music played during character creation. Defaults to 'fantasy'
-```
+| Field | | Notes |
+|-------|---|-------|
+| `value` | ✅ | Background music played on the character-creation screen: `'fantasy'` (the default) or `'nonfantasy'`. Ignored when `GameplayMusicSettings` is set |
 
-Sets which background music plays on the character-creation screen. `'fantasy'` (the default) or `'nonfantasy'`.
+## ImageModelSource
 
-## imageModelSource
+| Field | | Notes |
+|-------|---|-------|
+| `value` | ✅ | Image model used for every generated image (portraits, location/area images, region maps). One of: `falai-gpt-image-2-5-flare-low`, `falai-gpt-image-2-5-flare-medium`, `google-nano-banana-lite`, `google-nano-banana-pro`, `falai-nano-banana-3`, `falai-flux-2-dev` |
 
-```typescript
-imageModelSource?: string  // ✅ Image model used for every generated image (portraits, location/area images, region maps). One of: 'falai-gpt-image-2-low' | 'falai-gpt-image-2' | 'google-nano-banana-lite' | 'google-nano-banana-pro' | 'falai-flux-2-dev'
-```
+Optional; pins which image-generation model renders the world's images while editing it. Games created from the world start with this choice as their default, but each game can be created with its own image-model selection. Leave it unset (or set to an unrecognized name) to fall back to the platform default model.
 
-Optional top-level field that pins which image-generation model renders the world's images while editing it. Games created from the world start with this choice as their default, but each game can be created with its own image-model selection. Leave it unset (or set to an unrecognized name) to fall back to the platform's current default model.
+## WorldVoice
 
-## worldVoices
+One entity per voice preset; NPCs and premade characters reference it by id in `worldVoiceId`.
 
-```typescript
-worldVoices?: Record<string, WorldVoice>  // ✅ Voice presets keyed by an id you choose; referenced by npcs[].worldVoiceId and premadeCharacters[].worldVoiceId
+| Field | | Notes |
+|-------|---|-------|
+| `Name.name` | ✅ | Display name shown to players, in the `Name` component on the same entity (required) |
+| `voiceTag` | ✅ | One of the character voice tags (trimmed). Picks the base voice |
+| `instructions` | ✅ | Free-text delivery guidance layered on the base voice |
+| `speed` | ✅ | Playback speed; clamped to 0.5-2, omit for the base voice default |
+| `effects` | ✅ | Audio effects chain; omit any sub-effect you do not use (see below) |
+| `exposeInCharacterCreation` | ✅ | `true` lets players pick this preset for their own character at character creation. NPC and premade assignment works either way |
+| `tags` | ✅ | Descriptive phrases for automatic voice matching (trimmed). When the story creates a new NPC that hasn't spoken yet, the engine gives it the preset whose tags all appear, words in order, in the NPC's gender, type name, its NPC type's `tags`, or its visual tags; the base voice must also suit the NPC (no male/female conflict, child voices only for children). Among several matches, the most tags wins, then the preset fewest NPCs already use, then catalog order. Presets without tags never match automatically |
 
-interface WorldVoice {
-  label: string                               // ✅ Display name shown to players (required). Use `label`, not `name`
-  voiceTag: string                            // ✅ One of the character voice tags, e.g. 'male gravelly ancient' (required; trimmed). Picks the base voice
-  instructions?: string                       // ✅ Free-text delivery guidance layered on the base voice
-  speed?: number                              // ✅ Playback speed; clamped to 0.5-2, omit for the base voice default
-  effects?: VoiceEffects                      // ✅ Audio effects chain; omit any sub-effect you do not use
-  exposeInCharacterCreation?: boolean         // ✅ true lets players pick this preset for their own character at character creation. NPC and premade assignment works either way
-}
+| Sub-effect | Fields | Ranges |
+|-----------|--------|--------|
+| `pitch` | `enabled`, `semitones` | -12..12 semitones |
+| `reverb` | `enabled`, `space` (`room` / `hall` / `cavern`), `mix` | mix is the wet/dry balance 0-1 |
+| `echo` | `enabled`, `delayMs`, `feedback`, `mix` | delayMs 40-1000, feedback 0-0.85, mix 0-1 |
+| `eq` | `enabled`, `highPass` / `lowPass` (`enabled`, `frequency`), `lowShelf` / `highShelf` (`enabled`, `frequency`, `gainDb`), `bell1` / `bell2` (`enabled`, `frequency`, `gainDb`, `q`) | Six fixed bands: cuts outside, shelves inside, two bells in the middle. Band gainDb -15..15, q 0.3-8 |
+| `distortion` | `enabled`, `drive` | 0 (clean) to 1 |
+| `output` | `enabled`, `gainDb`, `compressor` | gainDb -12..12 |
 
-interface VoiceEffects {
-  pitch?: { enabled: boolean, semitones: number }                         // ✅ Pitch shift, -12..12 semitones
-  reverb?: { enabled: boolean, space: 'room' | 'hall' | 'cavern', mix: number }  // ✅ mix is the wet/dry balance 0-1
-  echo?: { enabled: boolean, delayMs: number, feedback: number, mix: number }    // ✅ delayMs 40-1000, feedback 0-0.85, mix 0-1
-  eq?: {                                                                  // ✅ Six fixed bands: cuts outside, shelves inside, two bells in the middle
-    enabled: boolean
-    highPass: { enabled: boolean, frequency: number }
-    lowShelf: { enabled: boolean, frequency: number, gainDb: number }
-    bell1: { enabled: boolean, frequency: number, gainDb: number, q: number }
-    bell2: { enabled: boolean, frequency: number, gainDb: number, q: number }
-    highShelf: { enabled: boolean, frequency: number, gainDb: number }
-    lowPass: { enabled: boolean, frequency: number }
-  }                                                                       // ✅ Band gainDb -15..15, q 0.3-8
-  distortion?: { enabled: boolean, drive: number }                        // ✅ drive 0 (clean) to 1
-  output?: { enabled: boolean, gainDb: number, compressor: boolean }      // ✅ gainDb -12..12
-}
-```
+Only presets with `exposeInCharacterCreation: true` appear as choices when players build their own character.
 
-A catalog of reusable voice presets. NPCs and premade characters reference a preset with `worldVoiceId`; the id must exist in `worldVoices`. Only presets with `exposeInCharacterCreation: true` appear as choices when players build their own character.
+The engine sanitizes every preset on load: the name and `voiceTag` are trimmed, `speed` and every effect parameter are clamped into the ranges above, a missing or non-numeric parameter falls back to its default rather than failing, and an effect with `enabled: false` is kept but inactive. The catalog size is capped, so keep it to voices the world actually uses.
 
-The engine sanitizes every preset on load: `label` and `voiceTag` are trimmed, `speed` and every effect parameter are clamped into the ranges above, a missing or non-numeric parameter falls back to its default rather than failing, and an effect with `enabled: false` is kept but inactive. The catalog size is capped, so keep it to voices the world actually uses.
+## SuccessLevelSettings
 
-Example:
-```json
-{
-  "gravel-elder": {
-    "label": "Gravel Elder",
-    "voiceTag": "male gravelly ancient",
-    "instructions": "Slow, weary, every sentence costs effort.",
-    "speed": 0.9,
-    "effects": {
-      "reverb": { "enabled": true, "space": "hall", "mix": 0.2 }
-    },
-    "exposeInCharacterCreation": false
-  }
-}
-```
+Required.
 
-## successLevelSettings
-
-```typescript
-successLevelSettings: SuccessLevelSettings  // ✅ Required top-level field; the example world carries the stock ladder below
-
-interface SuccessLevelSettings {
-  firstSuccessfulTierId: string   // ✅ id of the lowest tier that counts as a success; it and every higher band succeed
-  tiers: SuccessTier[]            // ✅ Contiguous whole-number score bands; list order does not matter, bands do
-}
-
-interface SuccessTier {
-  id: string                      // ✅ Unique key, referenced by firstSuccessfulTierId
-  name: string                    // ✅ Player-facing outcome name, unique ignoring case and surrounding spaces. action-success-level trigger conditions name tiers by this
-  minScore: number | null         // ✅ Lowest adjusted score in the band; null only on the lowest tier
-  maxScore: number | null         // ✅ Highest adjusted score in the band; null only on the highest tier. The next tier starts one point higher
-  prompt: string                  // ✅ Narration note for this outcome; {{characterName}} is replaced with the acting character's name
-  imageUrl?: string | null        // ✅ Optional image shown with the result, on official Latitude image hosting
-}
-```
+| Field | | Notes |
+|-------|---|-------|
+| `firstSuccessfulTierId` | ✅ | `id` of the lowest tier that counts as a success; it and every higher band succeed |
+| `tiers` | ✅ | Contiguous whole-number score bands; list order does not matter, bands do |
+| `tiers[].id` | ✅ | Unique key, referenced by `firstSuccessfulTierId` |
+| `tiers[].name` | ✅ | Player-facing outcome name, unique ignoring case and surrounding spaces. `action-success-level` trigger conditions name tiers by this |
+| `tiers[].minScore` | ✅ | Lowest adjusted score in the band; omitted only on the lowest tier |
+| `tiers[].maxScore` | ✅ | Highest adjusted score in the band; omitted only on the highest tier. The next tier starts one point higher |
+| `tiers[].prompt` | ✅ | Narration note for this outcome; `{{characterName}}` is replaced with the acting character's name |
+| `tiers[].imageUrl` | ✅ | Optional image shown with the result, on official Latitude image hosting |
 
 The success ladder turns a player's skill-check score into a named outcome. The score (see Skill Check Formula) is adjusted down by 2 per 10 character levels, and the tier whose band contains the adjusted score is the outcome. The tier's `name` is the success level shown to players and recorded on the action, and its `prompt` is the note the narrator receives for that action. Simple actions (no check needed) and impossible actions do not use the ladder. NPC actions never use it either; they keep the engine's fixed bands (see NPC Success Rolls).
 
@@ -285,9 +234,9 @@ Every tier from `firstSuccessfulTierId` upward is a success; tiers below it are 
 
 The highest tier is the critical outcome; the lowest failing tier is the critical failure.
 
-Bands are whole numbers and contiguous: each tier starts one point above the previous tier's `maxScore`, with no gaps or overlaps, only the lowest tier has `minScore: null`, and only the highest tier has `maxScore: null`. Ids are unique, and names are unique ignoring case and surrounding spaces. During play the engine falls back to the stock ladder in place of a ladder that breaks these rules; an authored world must carry a valid ladder of its own.
+Bands are whole numbers and contiguous: each tier starts one point above the previous tier's `maxScore`, with no gaps or overlaps, only the lowest tier omits `minScore`, and only the highest tier omits `maxScore`. Ids are unique, and names are unique ignoring case and surrounding spaces. During play the engine falls back to the stock ladder in place of a ladder that breaks these rules; an authored world must carry a valid ladder of its own.
 
-Stock ladder (the one in the example world):
+Stock ladder:
 
 | Tier | `id` | Band | Outcome |
 |---|---|---|---|
@@ -307,12 +256,12 @@ Renaming a tier changes what `action-success-level` conditions must name; a cond
 successScore = totalBonus - totalDifficulty
 adjustedScore = successScore - floor(characterLevel / 10) * 2   (placed on the success ladder)
 
-totalBonus = skillBonus + attributeBonus + earlyGameBonus + randomBonus + modifierBonus
+totalBonus = floor(randomBonus + skillBonus + attributeBonus + abilityBonus + contextModifiers)
+totalDifficulty = taskDifficulty + skillTypeDifficultyBonus[skill type]
 
 Where:
   skillBonus = skillBonusModifier * effectiveSkillLevel
   attributeBonus = (effectiveAttribute - 10) * attributeBonusModifier
-  earlyGameBonus = 10 (if gameTick < 50, else 0)
 ```
 
 The attribute is the one linked by the relevant skill, taken from the world's skill definition or, failing that, the character's own skill entry. The link resolves against the character's attributes by exact key first, then ignoring case and spacing. A skill whose attribute matches none of the character's attributes contributes no attribute bonus at all.
@@ -322,7 +271,7 @@ The attribute is the one linked by the relevant skill, taken from the world's sk
 ### Player HP Formula
 
 ```
-Player HP at level L = resourceSettings.health.maxValue
+Player HP at level L = health Resource maxValue
                      + gainPerLevel × (L - 1)
                      + milestoneHealthBonus
 ```
@@ -421,7 +370,7 @@ Hitting a target at the same or lower level applies no reduction.
 
 ### Impact
 
-Every attack carries an **impact** value from **50 to 200** (100 = normal) that the AI assigns per-attack based on how the action is described. It multiplies damage by `impact / 100`, and applies to both player and NPC attacks.
+Every attack carries an impact value (100 = normal): 50-200 for player actions, 0-200 for NPC intents. The AI assigns it per attack based on how the action is described. It multiplies damage by `impact / 100`.
 
 | Impact | Multiplier |
 |---|---|
@@ -432,11 +381,11 @@ Every attack carries an **impact** value from **50 to 200** (100 = normal) that 
 
 ### Evasion
 
-A character that takes a **defend / evade action on a turn** reduces the incoming damage of attacks against them that turn. For players the reduction is `0.5 + 1.6 × strength` of the resolved success tier, capped at 1.0 (see successLevelSettings); a reduction of 1.0 fully nullifies the hit (it lands but deals 0), and a failed roll gives no reduction. This is an active, per-turn choice driven by the defend roll, not a passive stat.
+A character that takes a **defend / evade action on a turn** reduces the incoming damage of attacks against them that turn. For players the reduction is `0.5 + 1.6 × strength` of the resolved success tier, capped at 1.0 (see SuccessLevelSettings); a reduction of 1.0 fully nullifies the hit (it lands but deals 0), and a failed roll gives no reduction. This is an active, per-turn choice driven by the defend roll, not a passive stat.
 
 ### NPC Success Rolls
 
-An NPC attack's success level is fixed RNG each turn (NPCs have no skills or attributes to roll). NPC rolls use the engine's own fixed bands and names, independent of the world's `successLevelSettings`:
+An NPC attack's success level is fixed RNG each turn (NPCs have no skills or attributes to roll). NPC rolls use the engine's own fixed bands and names, independent of the world's `successLevelSettings`. An NPC's or NPC type's `successBonus` shifts the roll; these chances hold at 0:
 
 | Outcome | Chance |
 |---|---|
@@ -445,14 +394,14 @@ An NPC attack's success level is fixed RNG each turn (NPCs have no skills or att
 | success | 40% |
 | basic success | 30% |
 
-The only way an NPC attack drops below "basic success" is **combat conflict**: when a player's defend or evade action succeeds against it, the attacking NPC's outcome is degraded. A player success with strength 0.5 or more (Success or better on the stock ladder) turns the NPC's attack into a failure; a weaker success limits it to mixed results. The conflict only touches the contested NPC intent, so an NPC's other actions that turn resolve normally.
+Without a negative `successBonus`, an NPC attack drops below "basic success" only through **combat conflict**: when a player's defend or evade action succeeds against it, the attacking NPC's outcome is degraded. A player success with strength 0.5 or more (Success or better on the stock ladder) turns the NPC's attack into a failure; a weaker success limits it to mixed results. The conflict only touches the contested NPC intent, so an NPC's other actions that turn resolve normally.
 
 ### Encounter Health Budget
 
-The engine targets **4 rounds** to kill (TTK) when sizing encounters:
+The engine targets **3.5 rounds** to kill (TTK) when sizing encounters:
 
 ```
-Encounter HP Budget = 4 × effectivePartySize × playerExpectedDPR
+Encounter HP Budget = 3.5 × (1 + (effectivePartySize − 1) × 0.55) × playerExpectedDPR
 ```
 
 Where `effectivePartySize = playerCount + (npcAllyCount × 0.7)`
@@ -498,12 +447,17 @@ Leveling stops at `maxCharacterLevel`.
 
 | Field | References |
 |-------|------------|
-| `itemSettings.itemCategories` | Used by `tabs/items.json` category field |
-| `itemSettings.itemSlots[].category` | Must match `itemCategories` values |
-| `combatSettings.damageTypes` | Used by NPC vulnerabilities/resistances/immunities and as the keys of `combatSettings.damageTypePresentation` |
-| `worldVoices` keys | Referenced by `npcs[].worldVoiceId` and `premadeCharacters[].worldVoiceId` |
-| `successLevelSettings.tiers[].name` | Named by `action-success-level` conditions in `tabs/triggers.json` |
-| `successLevelSettings.firstSuccessfulTierId` | A `tiers[].id` in the same section |
-| `attributeSettings.attributeNames` | Used in trait and skill attribute associations |
-| `progressionSettings.levelUpTraitPool` | Trait keys from `tabs/traits.json` (see the traits skill) |
-| `resourceSettings` keys | Used by ability and trait resource modifiers |
+| `ItemSettings.itemCategories` | Used by `ItemDefinition.category` |
+| `ItemSettings.itemSlots[].category` | Must match `itemCategories` values |
+| `ItemSettings.startingItems[].item` | `ItemDefinition` id (`find ItemDefinition`) |
+| `CombatSettings.damageTypes` | Used by NPC vulnerabilities/resistances/immunities and as the keys of `CombatSettings.damageTypePresentation` |
+| `CombatSettings.tierXPRewards` keys | NPC `tier` values |
+| `CombatSettings.defaultTierId` | An `abilityTiers[].id` in the same component |
+| `ItemSettings.tiers` keys | Named by `ItemDefinition.tier` |
+| `ItemSettings.tiers[].bonusPolicy.allowedBonuses[].variable` | `Resource` id, `Skill` id, `AttributeSettings.attributeNames` entry, or `damage` / `armor` |
+| `WorldVoice` ids | Referenced by `NPC.worldVoiceId` and `PremadeCharacter.worldVoiceId` |
+| `SuccessLevelSettings.tiers[].name` | Named by `action-success-level` trigger conditions (`TriggerDefinition`) |
+| `SuccessLevelSettings.firstSuccessfulTierId` | A `tiers[].id` in the same component |
+| `AttributeSettings.attributeNames` | Used in trait and skill attribute associations |
+| `ProgressionSettings.levelUpTraitPool` | `Trait` ids (`find Trait`; see the traits skill) |
+| `Resource` ids | Used by ability and trait resource modifiers, and by `attributeStatModifiers[].variable` |

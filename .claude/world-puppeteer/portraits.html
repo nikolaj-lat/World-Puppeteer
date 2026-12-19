@@ -1,69 +1,4 @@
-#!/usr/bin/env node
-/**
- * Portrait picker server.
- * Watches images/generated/ and serves a manifest + static files.
- * Usage: node .claude/scripts/serve-portraits.mjs
- * Opens http://localhost:3456 in the browser.
- */
-
-import { createServer } from 'node:http';
-import { readdir, readFile, mkdir } from 'node:fs/promises';
-import { watch } from 'node:fs';
-import { join, extname, resolve } from 'node:path';
-import { execSync } from 'node:child_process';
-import { createHash } from "node:crypto"; //added hashing
-
-const PORT = 3456;
-const ROOT = resolve(process.cwd());
-const IMG_DIR = join(ROOT, 'images', 'generated');
-
-//make sure image folder exist
-try {
-  await mkdir(IMG_DIR, { recursive: true });
-} catch {}
-
-let manifest = {};
-
-async function buildManifest() {
-  const files = await readdir(IMG_DIR).catch(() => []);
-  const groups = {};
-  for (const f of files) {
-    if (!f.endsWith('.png')) continue;
-    const m = f.match(/^(.+)-(\d{3})\.png$/);
-    if (!m) continue;
-    const [, name, num] = m;
-	const fullPath = `${IMG_DIR}/${f}`;
-    const buf = await readFile(fullPath);
-	const h = createHash("md5").update(buf).digest("hex"); //simple md5 should be enough
-    if (!groups[name]) groups[name] = [];
-    groups[name].push({ file: f, num, h }); //added hash to manifest
-  }
-  // Sort variants within each group
-  for (const name of Object.keys(groups)) {
-    groups[name].sort((a, b) => a.num.localeCompare(b.num));
-  }
-  manifest = groups;
-}
-
-// Build initial manifest
-await buildManifest();
-
-// Watch for changes
-watch(IMG_DIR, { persistent: true }, () => {
-  buildManifest();
-});
-setInterval(buildManifest, 3000);
-
-const MIME = {
-  '.html': 'text/html',
-  '.js': 'application/javascript',
-  '.json': 'application/json',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.css': 'text/css',
-};
-
-const HTML = `<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -94,9 +29,10 @@ const HTML = `<!DOCTYPE html>
   }
   .variant:hover { transform: scale(1.03); z-index: 2; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
   .variant.picked { border-color: #f0a040; box-shadow: 0 0 24px rgba(240,160,64,0.5); }
-  .variant.rejected {
-    display: none;
-  }
+  .variant.rejected, .variant.filtered, .npc-row.filtered { display: none; }
+  .filterbar { text-align: center; margin: -1rem 0 1.5rem; color: #888; font-size: 0.85rem; }
+  .filterbar input { background: #0f3460; color: #eee; border: 1px solid #333; border-radius: 4px; padding: 0.3rem 0.6rem; width: 22rem; font: 0.85rem monospace; margin-left: 0.5rem; }
+  .filterbar button { background: #334; color: #aaa; border: 1px solid #333; border-radius: 4px; padding: 0.3rem 0.6rem; font-size: 0.75rem; cursor: pointer; margin-left: 0.4rem; }
   .variant img {
     display: block; width: 100%; height: 100%; object-fit: cover;
     image-rendering: -webkit-optimize-contrast;
@@ -141,7 +77,8 @@ const HTML = `<!DOCTYPE html>
 <body>
 
 <h1>Portrait Picker</h1>
-<p class="subtitle"><span class="status-dot live"></span>Live &mdash; Left-click to reject. Right-click to pick. New images appear automatically.</p>
+<p class="subtitle"><span class="status-dot live"></span>Live &mdash; Left-click to reject. Right-click to pick; an NPC can have several picks. New images appear automatically.</p>
+<div class="filterbar">Show only names matching (regex):<input id="filter" oninput="setFilter(this.value)"><button onclick="setFilter('')">Clear</button><span id="filter-count"></span></div>
 
 <div id="rows"></div>
 <div class="spacer"></div>
@@ -157,19 +94,20 @@ const HTML = `<!DOCTYPE html>
 </div>
 
 <script>
-const state = loadState();
+let world = '';
+let state = {};
 let manifest = {};
 
 function loadState() {
   try {
-    return JSON.parse(localStorage.getItem('portrait-picker') || '{}');
+    return JSON.parse(localStorage.getItem('portrait-picker:' + world) || '{}');
   } catch { return {}; }
 }
 function saveState() {
-  localStorage.setItem('portrait-picker', JSON.stringify(state));
+  localStorage.setItem('portrait-picker:' + world, JSON.stringify(state));
 }
 function npcState(npc) {
-  if (!state[npc]) state[npc] = { pick: null, rejected: [] };
+  if (!state[npc]) state[npc] = { picks: [], rejected: [] };
   return state[npc];
 }
 
@@ -184,17 +122,17 @@ function render() {
       row.className = 'npc-row';
       row.id = 'row-' + npc;
       row.dataset.npc = npc;
-      row.innerHTML = \`
+      row.innerHTML = `
         <div class="npc-header">
-          <h2>\${npc}</h2>
-          <span class="npc-count" id="count-\${npc}"></span>
+          <h2>${npc}</h2>
+          <span class="npc-count" id="count-${npc}"></span>
           <div class="npc-actions">
-            <button onclick="pickRemaining('\${npc}')">Pick remaining</button>
-            <button onclick="unrejAll('\${npc}')">Restore all</button>
+            <button onclick="pickRemaining('${npc}')">Pick remaining</button>
+            <button onclick="unrejAll('${npc}')">Restore all</button>
           </div>
         </div>
-        <div class="variants" id="variants-\${npc}"></div>
-      \`;
+        <div class="variants" id="variants-${npc}"></div>
+      `;
       container.appendChild(row);
     }
 
@@ -213,7 +151,7 @@ function render() {
         card.oncontextmenu = function(e) { e.preventDefault(); pick(npc, v.num); };
 
         const img = document.createElement('img');
-        img.src = '/images/generated/'+v.file+'?v='+v.h;
+        img.src = 'images/'+encodeURIComponent(v.file)+'?v='+v.h;
         img.alt = npc + ' ' + v.num;
         img.loading = 'lazy';
 
@@ -226,8 +164,8 @@ function render() {
         varContainer.appendChild(card);
       }else{
 	    const img = card.querySelector('img');
-	    const nsrc = '/images/generated/'+v.file+'?v='+v.h;
-	    if (img && img.src !== nsrc) {
+	    const nsrc = 'images/'+encodeURIComponent(v.file)+'?v='+v.h;
+	    if (img && img.getAttribute('src') !== nsrc) {
 		  img.removeAttribute('src');
 		  img.src = nsrc;
 	    }
@@ -235,12 +173,13 @@ function render() {
 
       // Apply state
       card.classList.toggle('rejected', ns.rejected.includes(v.num));
-      card.classList.toggle('picked', ns.pick === v.num);
+      card.classList.toggle('picked', ns.picks.includes(v.num));
     }
 
     updateCount(npc);
   }
   updateSummary();
+  applyFilter();
 }
 
 function reject(npc, num) {
@@ -250,7 +189,7 @@ function reject(npc, num) {
     ns.rejected.splice(idx, 1);
   } else {
     ns.rejected.push(num);
-    if (ns.pick === num) ns.pick = null;
+    ns.picks = ns.picks.filter(p => p !== num);
   }
   saveState();
   const card = document.getElementById('card-' + npc + '-' + num);
@@ -269,19 +208,11 @@ function pick(npc, num) {
   const idx = ns.rejected.indexOf(num);
   if (idx >= 0) ns.rejected.splice(idx, 1);
 
-  // Toggle pick
-  const row = document.getElementById('row-' + npc);
-  row.querySelectorAll('.variant').forEach(v => v.classList.remove('picked'));
-
-  if (ns.pick === num) {
-    ns.pick = null;
-  } else {
-    ns.pick = num;
-    const card = document.getElementById('card-' + npc + '-' + num);
-    if (card) {
-      card.classList.remove('rejected');
-      card.classList.add('picked');
-    }
+  ns.picks = ns.picks.includes(num) ? ns.picks.filter(p => p !== num) : [...ns.picks, num];
+  const card = document.getElementById('card-' + npc + '-' + num);
+  if (card) {
+    card.classList.remove('rejected');
+    card.classList.toggle('picked', ns.picks.includes(num));
   }
   saveState();
   updateCount(npc);
@@ -292,17 +223,10 @@ function pick(npc, num) {
 function pickRemaining(npc) {
   const ns = npcState(npc);
   const variants = manifest[npc] || [];
-  // Auto-reject everything not already rejected or picked, except keep non-rejected
-  // Actually: pick all non-rejected as candidates — but we can only have one pick.
-  // So instead: mark all non-rejected, non-picked as picks? No, one pick per NPC.
-  // Intent: "select all that I didn't sort out" — copy remaining to clipboard
-  const remaining = variants.filter(v => !ns.rejected.includes(v.num)).map(v => npc + '-' + v.num);
-  if (remaining.length === 0) return;
-  navigator.clipboard.writeText(remaining.join(', ')).then(() => {
-    const btn = event.target;
-    btn.textContent = 'Copied ' + remaining.length + '!';
-    setTimeout(() => btn.textContent = 'Pick remaining', 1500);
-  });
+  ns.picks = variants.filter(v => !ns.rejected.includes(v.num)).map(v => v.num);
+  saveState();
+  render();
+  sortNpc(npc);
 }
 
 function unrejAll(npc) {
@@ -328,7 +252,7 @@ function updateSummary() {
   const picks = [];
   for (const npc of npcs) {
     const ns = npcState(npc);
-    if (ns.pick) picks.push(npc + ': ' + ns.pick);
+    if (ns.picks.length) picks.push(npc + ': ' + ns.picks.join(', '));
   }
   const el = document.getElementById('picks-summary');
   if (picks.length === 0) {
@@ -343,7 +267,7 @@ function copyPicks() {
   const picks = [];
   for (const npc of npcs) {
     const ns = npcState(npc);
-    if (ns.pick) picks.push(npc + ' ' + ns.pick);
+    for (const p of ns.picks) picks.push(npc + ' ' + p);
   }
   if (picks.length === 0) return;
   navigator.clipboard.writeText(picks.join(', ')).then(() => {
@@ -360,7 +284,7 @@ function copyRemaining() {
     const ns = npcState(npc);
     const variants = manifest[npc] || [];
     for (const v of variants) {
-      if (!ns.rejected.includes(v.num) && ns.pick !== v.num) {
+      if (!ns.rejected.includes(v.num) && !ns.picks.includes(v.num)) {
         remaining.push(npc + ' ' + v.num);
       }
     }
@@ -383,8 +307,8 @@ function sortNpc(npc) {
     const bNum = b.dataset.variant;
     const aRej = ns.rejected.includes(aNum) ? 2 : 0;
     const bRej = ns.rejected.includes(bNum) ? 2 : 0;
-    const aPick = ns.pick === aNum ? -1 : 0;
-    const bPick = ns.pick === bNum ? -1 : 0;
+    const aPick = ns.picks.includes(aNum) ? -1 : 0;
+    const bPick = ns.picks.includes(bNum) ? -1 : 0;
     const aScore = aRej + aPick;
     const bScore = bRej + bPick;
     if (aScore !== bScore) return aScore - bScore;
@@ -400,7 +324,7 @@ function sortAll() {
 
 function resetAll() {
   if (!confirm('Reset all picks and rejects?')) return;
-  localStorage.removeItem('portrait-picker');
+  localStorage.removeItem('portrait-picker:' + world);
   Object.keys(state).forEach(k => delete state[k]);
   document.querySelectorAll('.variant').forEach(v => {
     v.classList.remove('rejected', 'picked');
@@ -409,12 +333,35 @@ function resetAll() {
   updateSummary();
 }
 
+let filterRe = null;
+function setFilter(v) {
+  document.getElementById('filter').value = v;
+  localStorage.setItem('portrait-picker-filter', v);
+  try { filterRe = v ? new RegExp(v, 'i') : null; } catch { filterRe = null; }
+  applyFilter();
+}
+function applyFilter() {
+  const cards = [...document.querySelectorAll('.variant')];
+  for (const c of cards) c.classList.toggle('filtered', !!filterRe && !filterRe.test(c.id.slice(5)));
+  for (const row of document.querySelectorAll('.npc-row'))
+    row.classList.toggle('filtered', ![...row.querySelectorAll('.variant')].some(c => !c.classList.contains('filtered')));
+  const shown = cards.filter(c => !c.classList.contains('filtered')).length;
+  document.getElementById('filter-count').textContent = filterRe ? ' ' + shown + '/' + cards.length + ' shown' : '';
+}
+setFilter(localStorage.getItem('portrait-picker-filter') || '');
+
 // Poll manifest
 async function poll() {
   try {
-    const res = await fetch('/manifest.json?t=' + Date.now());
+    const res = await fetch('manifest.json?t=' + Date.now());
     const data = await res.json();
-    const changed = JSON.stringify(data) !== JSON.stringify(manifest);
+    const switched = res.headers.get('X-World') !== world;
+    if (switched) {
+      world = res.headers.get('X-World');
+      state = loadState();
+      document.getElementById('rows').innerHTML = '';
+    }
+    const changed = switched || JSON.stringify(data) !== JSON.stringify(manifest);
     manifest = data;
     if (changed) render();
   } catch {}
@@ -424,69 +371,4 @@ async function poll() {
 poll();
 </script>
 </body>
-</html>`;
-
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url, `http://localhost:${PORT}`);
-  const path = url.pathname;
-
-  // Manifest endpoint
-  if (path === '/manifest.json') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-    res.end(JSON.stringify(manifest));
-    return;
-  }
-
-  // Serve index
-  if (path === '/' || path === '/index.html') {
-    res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-cache' });
-    res.end(HTML);
-    return;
-  }
-
-  // Serve static files from project root
-  const filePath = join(ROOT, path);
-  // Security: ensure we stay within ROOT
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-
-  try {
-    const data = await readFile(filePath);
-    const ext = extname(filePath);
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
-    });
-    res.end(data);
-  } catch {
-    res.writeHead(404, { 'Cache-Control': 'no-cache' });
-    res.end('Not found');
-  }
-});
-
-
-//multi-platform browser open thingy (supports mac,windows and *nix)
-function openBrowser(url) {
-  const { platform } = process;
-  let command;
-  if (platform === 'darwin') {
-    command = `open "${url}"`;
-  } else if (platform === 'win32') {
-    command = `start "" "${url}"`;
-  } else {
-    command = `xdg-open "${url}"`;
-  }
-  try {
-    execSync(command);
-  } catch {}
-}
-
-server.listen(PORT, () => {
-  console.log(`Portrait picker running at http://localhost:${PORT}`);
-  console.log(`Watching ${IMG_DIR} for changes...`);
-
-  openBrowser(`http://localhost:${PORT}`);
-});
+</html>

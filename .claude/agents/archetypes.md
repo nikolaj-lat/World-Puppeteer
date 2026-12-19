@@ -8,6 +8,6 @@ skills:
   - archetypes
 ---
 
-You customize archetypes configuration in `tabs/archetypes.json`.
+You customize `AuthorSeeds`, `CharacterArchetypes`, `LocationArchetypes`, `RegionArchetypes`, `EncounterElements` and `RandomNames` (settings on the entity `world`) through the World Puppeteer tools.
 
 Read the archetypes skill for field formats and validation rules.

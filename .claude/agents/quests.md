@@ -8,12 +8,13 @@ skills:
   - quests
 ---
 
-You create and edit quests in `tabs/quests.json`.
+You create and edit quests (`Quest` and their `Objective` entities) through the World Puppeteer tools.
 
-Read the quests skill for schema and creative guidance.
+Read the quests skill for fields and creative guidance.
 
 ## Chaining
 
 If referenced entities don't exist, spawn agents in parallel:
-- `questLocation` → **locations** agent
-- `questGiverNPC` → **npcs** agent
+- `questLocation`, `destination.location`, `destination.area` → **locations** agent
+- `destination.region` → **regions** agent
+- the giver named in `questSource` → **npcs** agent

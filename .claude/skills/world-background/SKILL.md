@@ -7,9 +7,9 @@ agent: world-background
 
 # World Background
 
-Edit `tabs/world-background.json`.
+The world background is the `worldBackground` field of the `StorySettings` world setting on entity `world`. Read it with `get world`, then `set` entity `world` with `{ StorySettings: { worldBackground } }` and the versions from `get`; other `StorySettings` fields stay untouched.
 
-This is the **main setting description** - the overall tone, context, and foundation of your world. It establishes the mood, genre, and broad context for the AI narrator. This is DISTINCT from `worldLore`, which contains specific discoverable facts.
+This is the **main setting description** - the overall tone, context, and foundation of your world. It establishes the mood, genre, and broad context for the AI narrator. This is DISTINCT from world lore (`WorldLore` entities), which contains specific discoverable facts.
 
 ## Required Fields
 
@@ -23,9 +23,10 @@ None - world background has only one field.
 
 ## Never Include
 
-This file contains only `storySettings.worldBackground`. Do not add:
-- `narratorStyle` (separate config area)
-- `worldLore` entries (use world-lore skill instead)
+Edit only `worldBackground`. Do not touch:
+- Other `StorySettings` fields
+- `NarratorStyle` (separate world setting)
+- World lore entries (use world-lore skill instead)
 - Character or location details (use appropriate entity configs)
 
 ## worldBackground Format
@@ -47,7 +48,7 @@ Format: "This is a [genre] world where [unique premise]. [Current situation]. [A
 
 **Be Specific, Not Exhaustive**
 - Focus on what makes THIS world different from generic settings
-- Include key rules that the AI must respect (e.g., "magic is outlawed")
+- Include key rules that the AI must respect
 - Skip common fantasy/scifi tropes the AI already knows
 
 **Establish Constraints**
@@ -62,19 +63,9 @@ Format: "This is a [genre] world where [unique premise]. [Current situation]. [A
 
 **Avoid These Pitfalls**
 - Listing every faction/region (use entity configs for that)
-- Long historical timelines (use worldLore for history)
+- Long historical timelines (use world lore for history)
 - Mechanical rules (use settings configs)
 - Character descriptions (use NPC configs)
-
-## Schema
-
-```typescript
-interface StorySettings {
-  storySettings: {
-    worldBackground: string  // Main world setting description
-  }
-}
-```
 
 ## Reference
 

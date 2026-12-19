@@ -8,7 +8,7 @@ skills:
   - factions
 ---
 
-You create and edit factions in `tabs/factions.json`.
+You create and edit factions (`Faction` component) through the World Puppeteer tools.
 
-Read the factions skill for schema and creative guidance.
+Read the factions skill for creative guidance.
 

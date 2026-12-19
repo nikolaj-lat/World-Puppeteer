@@ -1,59 +1,42 @@
 # Quests Reference
 
-Complete documentation for `tabs/quests.json`.
+Complete documentation for the `Quest` and `Objective` components. Each quest is an entity holding `Quest`; each objective is its own entity holding `Objective`, owned by the quest that lists it. `describe Quest` / `describe Objective` give the exact field schema.
 
-## QuestDefinition Schema
+## Quest Fields
 
-```typescript
-type QuestDefinition = BasicQuestDefinition | DetailedQuestDefinition
+A quest's name is the `Name` component (`name`) on the quest's entity, which a quest requires. A quest has either `destination` or `questLocation`/`spatialRelationship`; `describe Quest` shows which.
 
-interface QuestBaseDefinition {
-  name: string                    // ✅ Quest display name, must match object key
-  questSource: string             // ✅ Where quest originates (NPC, location, etc.)
-  questStatement: string          // ✅ One-sentence quest description
-  mainObjective: string           // ✅ Primary goal text shown in quest log
-  completionCondition?: QuestCompletionCondition  // ✅ How quest completion is detected (see below); omit for quests completed only by explicit effects
-  status?: 'hidden' | 'planned' | 'available' | 'accepted'  // ⚠️ Starting status (default: hidden); see Starting Status below
-  questGiverNPC?: string          // ❌ Stripped on save; the engine assigns givers to quests it generates or details. Name the giver in questSource and questDesignBrief
-  questDesignBrief?: string       // ✅ Free-form design guidance for AI quest generation
-  conclusive?: boolean            // ⚠️ Whether completing this quest concludes its parent arc (default: false)
-  objectives?: Record<string, QuestObjective>  // ✅ Authored objective ladder, keyed by objective id
-  activeObjectiveId?: string      // ✅ Currently highlighted objective (normally managed by trigger effects)
-  nextStep?: QuestNextStep        // ✅ Short guidance shown on the quest UI (normally managed by trigger effects)
-  onCompleteEffects?: Effect[]    // ✅ Applied once when the quest completes; same effect objects as triggers (see below)
-}
+| Field | | Description |
+|-------|---|-------------|
+| `Name.name` | ✅ | Quest display name. Names may repeat; references use the id, so keep names distinct |
+| `questSource` | ✅ | Where the quest originates (NPC, location, etc.). Name the giver here and in `questDesignBrief`; the giver itself is engine-assigned |
+| `questStatement` | ✅ | One-sentence quest description |
+| `mainObjective` | ✅ | Primary goal text shown in quest log |
+| `completionCondition` | ✅ | How quest completion is detected (see below); omit for quests completed only by explicit effects |
+| `status` | ⚠️ | Starting status (default `hidden`); see Starting Status below |
+| `questDesignBrief` | ✅ | Free-form design guidance for AI quest generation |
+| `detailType` | ✅ | `basic` (the AI fills in details on accept) or `detailed` (authored as is). With `destination`, it must match `destination.kind` (see Destinations) |
+| `destination` | ⚠️ | Where Quest has it. Where the quest takes place (see Destinations); omitted = `{ kind: 'tracking' }` |
+| `spatialRelationship` | ✅ | Where Quest has it. Where to generate the location; `basic` only, required there |
+| `questLocation` | ⚠️ | Where Quest has it. Location id; `detailed` only. Omitted = locationless quest (see Quest Step Phases) |
+| `objectives` | ✅ | Authored objective ladder: `{ <Objective id>: true }`, in ladder order |
+| `activeObjectiveId` | ✅ | Currently highlighted objective's id (normally managed by trigger effects) |
+| `nextStep` | ✅ | `{ text, source: 'objective' \| 'narrative-event' }`: short guidance shown on the quest UI (normally managed by trigger effects) |
+| `onCompleteEffects` | ✅ | Applied once when the quest completes; same effect objects as triggers (see below) |
+| `conclusive` | ❌ | Whether completing the quest concludes its parent arc; arc bookkeeping on generated quests |
 
-type QuestCompletionCondition =
-  | { type: 'story'; query: string }                        // ✅ Semantic query matched against the story
-  | { type: 'narrative-event-completed'; eventId: string }  // ✅ Completes when the referenced narrative event completes
+## Objective Fields
 
-interface QuestObjective {
-  id: string                      // ✅ Must match the objectives record key
-  text: string                    // ✅ Imperative objective text shown to the player
-  status: 'hidden' | 'active' | 'completed'  // ✅ Typically authored 'hidden' and revealed via triggers
-}
-
-interface QuestNextStep {
-  text: string                    // ✅ Short imperative guidance
-  source: 'objective' | 'narrative-event'  // ✅ What is driving this next step
-}
-
-interface BasicQuestDefinition extends QuestBaseDefinition {
-  detailType: 'basic'             // ✅ AI generates location details
-  spatialRelationship: SpatialRelationship  // ✅ Where to generate location
-}
-
-interface DetailedQuestDefinition extends QuestBaseDefinition {
-  detailType: 'detailed'          // ✅ Uses predefined location
-  questLocation?: string          // ⚠️ Key from locations.json; engine fills '' when omitted (locationless quest, see Quest Step Phases)
-}
-```
+| Field | | Description |
+|-------|---|-------------|
+| `text` | ✅ | Imperative objective text shown to the player |
+| `status` | ✅ | `hidden`, `active` or `completed`; typically authored `hidden` and revealed via triggers |
 
 ### Legend
 
-- ✅ **Predefine-able**: Can be set in config, preserved via spread
-- ⚠️ **Calculated default**: Has fallback logic if not predefined
-- ❌ **Always overwritten**: Set by initialization regardless of what exists in config
+- ✅ **Predefine-able**: authored; the engine keeps it
+- ⚠️ **Calculated default**: has fallback logic if not authored
+- ❌ **Engine-managed**: leave it out
 
 ## Completion Conditions
 
@@ -61,10 +44,8 @@ interface DetailedQuestDefinition extends QuestBaseDefinition {
 
 | Form | Meaning |
 |------|---------|
-| `{ "type": "story", "query": "..." }` | The query is a natural-language description of what "done" looks like, matched semantically against the story. Drives the auto-generated completion trigger (see below). |
-| `{ "type": "narrative-event-completed", "eventId": "..." }` | The quest completes (if accepted) when the referenced narrative event reaches completed status. `eventId` references the `narrativeEvents` world section (see the narrative-events skill). |
-
-Legacy plain-string completion conditions are auto-converted to the `story` form (`{ "type": "story", "query": "<the string>" }`).
+| `{ "type": "story", "query": "[what done looks like]" }` | The query is a natural-language description of what "done" looks like, matched semantically against the story. Drives the auto-generated completion trigger (see below). |
+| `{ "type": "narrative-event-completed", "eventId": "[NarrativeEvent id]" }` | The quest completes (if accepted) when the referenced narrative event reaches completed status (see the narrative-events skill). |
 
 `completionCondition` is optional, and omitting it is a first-class choice for trigger-driven quests. A quest without one completes only through explicit effects: `quest-progress` reaching completion, or `quest-complete`, fired by triggers, narrative events, or another quest's `onCompleteEffects`. There is no AI-judged fallback.
 
@@ -81,8 +62,6 @@ Legacy plain-string completion conditions are auto-converted to the `story` form
 
 When several quests start `accepted`, all stay accepted and the last one becomes the active quest.
 
-Worlds written before this field was renamed may still carry `initialStatus`. That key is no longer part of the schema and is not read, so move its value to `status`.
-
 ## Planned Quests and Duplicate Avoidance
 
 `planned` sits between `hidden` and `available`: the quest is invisible to players, but it reserves its storyline. The AI quest generator treats a planned quest as "do not duplicate", and if the planned quest has an arc, no new quest is generated for that arc while it stands. Standing `available` offers discourage duplicate generation the same way.
@@ -91,73 +70,9 @@ To make a future quest shape and deduplicate AI generation, author it `planned` 
 
 A planned or hidden quest can still accumulate objective progress silently, with no player-facing quest toasts.
 
-## Quest Runtime Schema
+## Quest References
 
-```typescript
-interface Quest {
-  // === FROM DEFINITION (preserved via spread) ===
-  name: string                    // ✅ From definition
-  questSource: string             // ✅ From definition
-  questStatement?: string         // ✅ From definition
-  mainObjective?: string          // ✅ From definition
-  completionCondition?: QuestCompletionCondition  // ✅ From definition (legacy strings auto-converted to story form); stays absent when omitted
-  questGiverNPC?: string          // ❌ Engine-assigned for generated quests; an authored value is stripped on save
-  spatialRelationship?: SpatialRelationship  // ✅ From definition (basic only)
-  questDesignBrief?: string       // ✅ From definition
-  conclusive?: boolean            // ⚠️ From definition (default: false)
-  objectives?: Record<string, QuestObjective>  // ✅ From definition; advanced only via trigger effects
-  activeObjectiveId?: string      // ✅ From definition; dropped at load if it matches no objective
-  nextStep?: QuestNextStep        // ✅ From definition; normally managed by objective/next-step trigger effects
-  onCompleteEffects?: Effect[]    // ✅ From definition; applied once when the quest completes
-
-  // === CONDITIONALLY SET ===
-  questLocation: string           // ⚠️ From definition if provided, else '' (locationless quest)
-
-  // === ALWAYS OVERWRITTEN ===
-  id: string                      // ❌ Always generated UUID
-  definitionKey?: string          // ❌ Engine-assigned link back to the authored quest file
-  creationTick: number            // ❌ Always current tick
-  detailType: 'basic' | 'detailed'  // ❌ Always set from definition
-  status: QuestStatus             // ⚠️ Starts from the authored status (default 'hidden'); play moves it on from there
-  contentOrigin: 'authored' | 'generated'  // ❌ 'authored' for world-defined quests, 'generated' for engine-created quests
-
-  // === ARC FIELDS (engine-set on generated quests; stripped from authored files) ===
-  arcId?: string                  // ❌ Engine-set link to the quest's arc (generated quests only); stripped on save
-  arcEscalationAtCreation?: number  // ❌ Engine snapshot of arc escalation at quest creation; stripped on save
-
-  // === RUNTIME STATE (set during gameplay) ===
-  questType?: 'acquire' | 'rescue' | 'combat' | 'assassination' | 'social' | 'investigate'  // Quest category (never read by engine)
-  detectionTick?: number          // Set when quest becomes available
-  acceptedTick?: number           // Set when player accepts
-  expiryTick?: number             // Set if quest can expire
-  completedTick?: number          // Set when quest completed
-  abandonedTick?: number          // Set when quest abandoned
-  rejectedTick?: number           // Set when player rejects
-  startingArea?: string           // Generated for basic quests
-  connectingAreaName?: string     // Area connecting to quest location
-  questAreas?: string[]           // Areas created for the quest
-  questStepPhase?: 'goToLocation' | 'goToArea' | 'completeObjectives'
-  hasVisitedLocation?: boolean    // Tracks if party reached quest location
-  hasVisitedStartingArea?: boolean  // Tracks if party reached starting area
-  objectiveCompleted?: boolean
-  offeredAtLocation?: string      // Location where the quest was offered (engine-set)
-  questGiverNPCKey?: string       // Runtime NPC key reference (engine-set)
-  arcQuestOrdinal?: number        // Quest's position within its arc (engine-set)
-}
-
-type QuestStatus = 'hidden' | 'planned' | 'available' | 'expired' | 'accepted' | 'completed' | 'abandoned' | 'rejected'
-
-type SpatialRelationship =
-  | 'existingLocalArea'
-  | 'newLocalArea'
-  | 'nearbyNewLocation'
-  | 'distantNewLocation'
-  | 'existingLocationNewAreas'
-```
-
-**`contentOrigin`** is a pure label shown on the quest card ("Authored Quest" vs "Generated Quest"). It gates no engine behavior and is always stamped by the engine: quests defined in the world config get `'authored'`, quests the engine generates during play get `'generated'`.
-
-**`definitionKey`** is stamped by the engine on runtime quests to link them back to the authored quest file entry. The quest FILE ID (the record key in `tabs/quests.json`) is the stable reference to author: `quest-init` / `quest-plan` / `quest-accept` effect values, `questId` fields on `quest-*` effects and the `quest-status` condition, and `storyStarts.startingQuests` all resolve by runtime id first, then file id, then unique display name.
+Every quest reference holds the quest's entity id: `quest-plan` / `quest-init` / `quest-accept` effect values, `questId` on `quest-*` effects and the `quest-status` condition, and `StoryStart.startingQuests`. Look ids up with `find Quest`.
 
 ## Quest Lifecycle
 
@@ -184,7 +99,7 @@ Definition -> hidden -> planned -> available -> accepted -> completed
 ### Status Transitions via Effects
 
 - `quest-plan` moves `hidden` to `planned`, and nothing else: quests in any other status keep their status.
-- `quest-init` moves `hidden` or `planned` to `available`. Quests in any other status keep their status. Worlds that relied on `quest-init` re-offering or resurrecting expired or completed quests must switch to `quest-accept` or restructure.
+- `quest-init` moves `hidden` or `planned` to `available`. Quests in any other status keep their status.
 - `quest-accept` (predefined, authored quests only) moves `hidden`, `planned`, or `available` to `accepted`.
 
 Re-accepting a concluded quest (`completed`, `abandoned`, `rejected`, `expired`) is a fresh run: objectives reset to hidden and the terminal history is cleared. Progress made before first acceptance, while the quest was `hidden`, `planned`, or `available`, is kept.
@@ -217,20 +132,21 @@ Once accepted, quests track progress through phases:
 
 Phase auto-advances when the player reaches the required location or area.
 
-**Tracking fields:**
-- `hasVisitedLocation`: Boolean tracking if party ever reached the quest location
-- `hasVisitedStartingArea`: Boolean tracking if party ever reached the starting area within that location
-
-**Phase initialization logic:**
+**Phase initialization logic (with `spatialRelationship`):**
 - **Local quests** (`existingLocalArea`, `newLocalArea`): Start at `goToArea` phase (player already at location)
 - **Remote quests with area navigation** (`existingLocationNewAreas`): Start at `goToLocation`, then transition to `goToArea` once at location
 - **Other remote quests** (`nearbyNewLocation`, `distantNewLocation`): Start at `goToLocation`, then skip directly to `completeObjectives` once at location
 
-**Note:** Quest phases and tracking fields are runtime-only. Do not manually set `questStepPhase`, `hasVisitedLocation`, or `hasVisitedStartingArea` in quest definitions - the game engine initializes these automatically based on the quest's `spatialRelationship`.
+Phases are runtime-only; the engine initializes them from the quest's `spatialRelationship`.
 
 An authored `basic` quest with a blank `questLocation` counts as already at the location: it skips the travel phases and advances to `completeObjectives` immediately.
 
-A `detailed` quest without a `questLocation` behaves the same way: it skips travel, starts directly in objective mode (`completeObjectives`), and shows its `mainObjective` as the current step; no location is revealed on accept. `spatialRelationship` semantics are unchanged and apply to `basic` quests only.
+A `detailed` quest without a `questLocation` behaves the same way: it skips travel, starts directly in objective mode (`completeObjectives`), and shows its `mainObjective` as the current step; no location is revealed on accept. `spatialRelationship` applies to `basic` quests only.
+
+**Phase initialization logic (with `destination`):**
+- `tracking`: starts at `completeObjectives`
+- `existing`: starts at `goToLocation` unless the party is already there, then `goToArea` when `area` is set and the party isn't in it, then `completeObjectives`
+- `newLocation`: no phase until the AI has created the location on accept; then as `existing`
 
 ### Travel Difficulty and Movement Locks
 
@@ -245,9 +161,11 @@ Travel to a quest location is simple by default. The narrator treats a move as *
 
 Revealing or completing an objective produces a player-visible status update when the quest is visible.
 
+**Authoring objectives:** create each `Objective` entity with `create`, then `set` the quest's `objectives` to `{ <id>: true, ... }` in ladder order. `set` replaces the whole record, so include the ids already there when adding one. To delete an objective, take it out of `objectives` (and `activeObjectiveId`) first; `remove` refuses while the quest still refers to it. Effects name an objective by `questId` + `objectiveId`.
+
 **Typical authoring pattern:** author objectives with `status: 'hidden'` and reveal them via triggers as the story progresses. An objective authored with `status: 'active'` is live from the start.
 
-**`activeObjectiveId`** points at the currently highlighted objective. It is normally managed by the reveal/complete effects; set it yourself only to point at an objective you authored as initially `active`. If it matches no objective, it is dropped at load.
+**`activeObjectiveId`** points at the currently highlighted objective. It is normally managed by the reveal/complete effects; set it yourself only to point at one of the quest's own objectives authored as initially `active`.
 
 **`nextStep`** is short imperative guidance shown on the quest UI and injected into story and NPC prompts ("Next Step: ..."). It is normally managed by the objective effects and the `quest-next-step-set` / `quest-next-step-clear` trigger effects. Next steps with `source: 'narrative-event'` are auto-cleared when the driving narrative event completes or stops. An authored `nextStep` with `source: 'objective'` whose text matches no objective is dropped at load.
 
@@ -266,14 +184,28 @@ Common uses: reveal the next quest in a chain (`quest-plan`, `quest-init`, `ques
 
 ## Detail Types
 
-| Type | Location Handling | Auto-Trigger |
-|------|-------------------|--------------|
-| `basic` | AI generates via `spatialRelationship` | No - needs manual triggers |
-| `detailed` | Uses exact `questLocation`; locationless (objective mode from the start) when omitted | Yes - from a `story`-type `completionCondition` |
+With `questLocation` and `spatialRelationship`:
+
+| Type | Location Handling |
+|------|-------------------|
+| `basic` | AI generates via `spatialRelationship` |
+| `detailed` | Uses exact `questLocation`; locationless (objective mode from the start) when omitted |
+
+## Destinations
+
+`destination` takes the place of `questLocation` and `spatialRelationship`:
+
+| `kind` | Fields | Required `detailType` | Behavior |
+|--------|--------|-----------------------|----------|
+| `tracking` | `region` ⚠️ Region id, `name` ⚠️ text | `detailed` | No travel; objectives from the start |
+| `existing` | `location` ✅ Location id, `area` ⚠️ Area id inside `location` | either | Travel to the location (and area), then objectives. `basic`: on accept the AI fills in giver, NPCs and statement, then the quest becomes `detailed` |
+| `newLocation` | `region` ✅ Region id, `name` ✅ text | `basic` | On accept the AI creates a location named `name` in `region`, then travel. With no room for it in the region the quest becomes `tracking` |
+
+A missing `destination` is `tracking`, so it needs `detailType: 'detailed'`. Voyage refuses any other `detailType` pairing (`invalid-choice`); the database refuses it first. Offering or accepting a quest reveals a hidden `existing` location. On accept the engine rechecks the destination: an `existing` one whose location or area is gone becomes `tracking`; a `newLocation` whose `name` matches a location in the same region becomes `existing` there, and one matching a location in another region or a region name becomes `tracking`.
 
 ## Spatial Relationships
 
-For `basic` quests, defines where the AI generates the quest location:
+Where Quest has it. For `basic` quests, defines where the AI generates the quest location:
 
 | Relationship | Description |
 |--------------|-------------|
@@ -289,7 +221,8 @@ For any quest with a `story`-type `completionCondition`, the system auto-generat
 
 ```typescript
 {
-  name: `__generated_quest_progress__/${questId}`,
+  name: 'Quest progress',
+  generatedFor: { kind: 'quest', id: questId },
   recurring: false,
   conditions: [{
     type: 'story',
@@ -302,44 +235,19 @@ For any quest with a `story`-type `completionCondition`, the system auto-generat
 }
 ```
 
-If the query is empty or whitespace, no trigger is generated — the world creator must create triggers manually in `tabs/triggers.json`.
-
-Trigger names beginning `__generated_quest_progress__/` are reserved for these engine-generated quest progress triggers; author your own triggers under other names.
+If the query is empty or whitespace, no trigger is generated — create the completion trigger yourself (a `TriggerDefinition`, via the triggers agent).
 
 `narrative-event-completed` conditions build no trigger. Instead, the quest completes (if accepted) once the referenced narrative event completes.
-
-Basic quests never get auto-generated triggers regardless of `completionCondition`.
 
 ## Making Quests Available
 
 Quests start as `hidden` unless their authored `status` says otherwise (see Starting Status above). Ways to move them along:
 
-**Via Story Start:**
-```json
-{
-  "storyStarts": {
-    "adventure": {
-      "startingQuests": ["rescue-princess", "investigate-ruins"]
-    }
-  }
-}
-```
+**Via Story Start:** add the quest's id to the `StoryStart`'s `startingQuests`. At story start, quests listed here that are not already accepted are made `available`.
 
-`startingQuests` entries resolve by quest file id or unique name. At story start, hidden quests listed here are promoted to `available`; quests already accepted (for example via an authored `status: 'accepted'`) are skipped.
+Note: the `StoryStart`'s `firstQuest` is text describing an opening quest for the AI to create; freeform guidance for AI quest generation goes in its `questGenerationGuidance`. See the story-starts skill.
 
-Note: `firstQuest` is a separate freeform text field for AI quest generation - it doesn't reference predefined quests.
-
-**Via Trigger Effect:**
-```json
-{
-  "triggers": {
-    "unlock-quest": {
-      "conditions": [{ "type": "story", "query": "Player speaks to the king" }],
-      "effects": [{ "type": "quest-init", "operator": "set", "value": "rescue-princess" }]
-    }
-  }
-}
-```
+**Via Trigger Effect:** `{ "type": "quest-init", "operator": "set", "value": "[Quest id]" }`.
 
 ## Trigger Effects and Conditions for Quests
 
@@ -347,9 +255,9 @@ Triggers can manipulate quests through these effects (full semantics in the trig
 
 | Effect | Parameters | What it does |
 |--------|------------|--------------|
-| `quest-plan` | `operator: 'set'`, `value` (quest file id) | Moves a `hidden` quest to `planned`, reserving its storyline against duplicate AI generation |
-| `quest-init` | `operator: 'set'`, `value` (quest file id) | Moves a `hidden` or `planned` quest to `available` (puts it on offer) |
-| `quest-accept` | `operator: 'set'`, `value` (quest file id) | Accepts a `hidden`, `planned`, or `available` predefined quest outright |
+| `quest-plan` | `operator: 'set'`, `value` (Quest id) | Moves a `hidden` quest to `planned`, reserving its storyline against duplicate AI generation |
+| `quest-init` | `operator: 'set'`, `value` (Quest id) | Moves a `hidden` or `planned` quest to `available` (puts it on offer) |
+| `quest-accept` | `operator: 'set'`, `value` (Quest id) | Accepts a `hidden`, `planned`, or `available` predefined quest outright |
 | `quest-objective-reveal` | `questId`, `objectiveId` | Sets the objective `active`, makes it the quest's active objective, sets the quest's next step to its text |
 | `quest-objective-complete` | `questId`, `objectiveId` | Marks the objective `completed`, advances the next step to the next active objective (or clears it) |
 | `quest-next-step-set` | `questId`, `text`, `source` | Sets the quest's next step directly |
@@ -360,7 +268,7 @@ Triggers can manipulate quests through these effects (full semantics in the trig
 
 The `quest-status` condition (`questId`, `operator`, `value`) compares against the quest's status (`hidden`, `planned`, `available`, `expired`, `accepted`, `completed`, `abandoned`, `rejected`).
 
-Quest references (`quest-plan` / `quest-init` / `quest-accept` values, `questId` fields on `quest-*` effects and the `quest-status` condition, and `startingQuests` entries) resolve by runtime quest id first, then quest file id, then unique display name. The quest file id is the stable reference to author.
+Every one of these quest references holds the quest's entity id.
 
 ## Interaction with Narrative Events
 
@@ -371,7 +279,7 @@ While a narrative event is active, generated-quest creation is fully suppressed 
 | Task | Reads | Writes |
 |------|-------|--------|
 | Game initialization | quests (definitions) | quests (instances) |
-| `generateProblemDetails` | spatialRelationship, questDesignBrief | questLocation, questAreas, startingArea |
+| `generateProblemDetails` | spatialRelationship or destination, questDesignBrief | questLocation, startingArea (with `destination`: destination, detailType `detailed`, giver and NPCs) |
 | `generateNewQuests` | planned and available quests (duplicate avoidance) | Creates new Quest instances |
 | Trigger effects | status | status, objectives, next-step changes |
 | UI | All fields for quest log | - |
@@ -380,9 +288,12 @@ While a narrative event is active, generated-quest creation is fully suppressed 
 
 | Field | References |
 |-------|------------|
-| `questLocation` | `tabs/locations.json` |
-| `completionCondition.eventId` | Keys in the `narrativeEvents` world section (see the narrative-events skill) |
-| `startingQuests` | Quest file ids or unique names in `tabs/quests.json` (from story-starts.json) |
-| `firstQuest` | Freeform text instruction (NOT a quest key) |
-| Quest keys | Referenced by trigger effects `quest-plan`, `quest-init`, `quest-accept`, `quest-objective-reveal`, `quest-objective-complete`, `quest-next-step-set`, `quest-next-step-clear`, `quest-complete` and condition `quest-status` (see the triggers skill) |
+| `questLocation` | `Location` id |
+| `destination.location`, `destination.area` | `Location` id, `Area` id inside that location |
+| `destination.region` | `Region` id |
+| `objectives` keys, `activeObjectiveId` | `Objective` ids |
+| `completionCondition.eventId` | `NarrativeEvent` id (see the narrative-events skill) |
+| `StoryStart.startingQuests` | `Quest` ids |
+| `StoryStart.firstQuest` | none (prose; see the story-starts skill) |
+| Quest ids | Referenced by trigger effects `quest-plan`, `quest-init`, `quest-accept`, `quest-objective-reveal`, `quest-objective-complete`, `quest-next-step-set`, `quest-next-step-clear`, `quest-complete` and condition `quest-status` (see the triggers skill) |
 | `onCompleteEffects[]` fields | Same references as trigger effects — see the triggers reference Cross-References table |

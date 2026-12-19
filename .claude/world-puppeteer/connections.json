@@ -1,0 +1,491 @@
+{
+  "called": ["*.name", "*.title", "*.properName"],
+  "relations": [
+    {
+      "label": "writes a key read by",
+      "back": "reads a key written by",
+      "how": "same",
+      "from": {
+        "at": ["**.key"],
+        "when": {
+          "type": "write-*"
+        }
+      },
+      "to": {
+        "at": ["**.key"],
+        "when": {
+          "type": "read-*"
+        }
+      }
+    },
+    {
+      "label": "names in its text",
+      "back": "is named in the text of",
+      "how": "names",
+      "from": {
+        "at": ["**"]
+      },
+      "to": {
+        "at": ["*.name", "*.title", "*.properName"]
+      }
+    }
+  ],
+  "means": {
+    "Ability.requirements.variable": {
+      "resource": ["requires", "is required by"],
+      "skill": ["requires", "is required by"],
+      "trait": ["requires", "is required by"]
+    },
+    "Area.parentLocation": ["is part of the location", "contains the area"],
+    "AttributeSettings.attributeStatModifiers.variable": ["makes an attribute modify", "is modified by an attribute, as set in"],
+    "FactionPresence.factionIds": ["has the faction present", "is present in"],
+    "ItemBonuses.bonuses.variable": {
+      "resource": ["gives a bonus to", "gets a bonus from the item"],
+      "skill": ["gives a bonus to", "gets a bonus from the item"]
+    },
+    "ItemDefinition.bonuses.variable": {
+      "resource": ["gives a bonus to", "gets a bonus from the item"],
+      "skill": ["gives a bonus to", "gets a bonus from the item"]
+    },
+    "ItemSettings.startingItems.item": ["gives at the start the item", "is given at the start by"],
+    "ItemSettings.tiers.bonusPolicy.allowedBonuses.variable": {
+      "resource": ["allows items of a tier to give a bonus to", "may get a bonus from items of a tier, as set in"],
+      "skill": ["allows items of a tier to give a bonus to", "may get a bonus from items of a tier, as set in"]
+    },
+    "Location.entryAreaId": ["is entered through the area", "is the entry area of"],
+    "Location.parentRegion": ["is in the region", "contains the location"],
+    "NarrativeEvent.onCompleteEffects.area": {
+      "location-image": ["changes the image of", "has its image changed by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "NarrativeEvent.onCompleteEffects.entity": {
+      "known-entity": ["makes known or unknown to the players", "is made known or unknown to the players by"]
+    },
+    "NarrativeEvent.onCompleteEffects.eventId": {
+      "narrative-event-start": ["starts the narrative event", "is started by"]
+    },
+    "NarrativeEvent.onCompleteEffects.item": {
+      "item-add": ["gives the players the item", "is given to the players by"],
+      "item-remove": ["takes from the players the item", "is taken from the players by"]
+    },
+    "NarrativeEvent.onCompleteEffects.location": {
+      "location-hidden": ["hides or reveals the location", "is hidden or revealed by"],
+      "location-image": ["changes the image of", "has its image changed by"],
+      "location-move": ["moves on the map the location", "is moved on the map by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "NarrativeEvent.onCompleteEffects.npc": {
+      "npc-health": ["changes the health of", "has its health changed by"],
+      "npc-in-party": ["puts in or out of the party", "is put in or out of the party by"],
+      "npc-placement": ["moves", "is moved by"],
+      "npc-portrait": ["changes the portrait of", "has its portrait changed by"],
+      "npc-relationship": ["changes the relationship with", "has its relationship changed by"]
+    },
+    "NarrativeEvent.onCompleteEffects.objectiveId": {
+      "quest-objective-complete": ["completes the objective", "is completed by"],
+      "quest-objective-reveal": ["reveals the objective", "is revealed by"]
+    },
+    "NarrativeEvent.onCompleteEffects.questId": {
+      "quest-complete": ["completes the quest", "is completed by"],
+      "quest-next-step-clear": ["clears the next step of the quest", "has its next step cleared by"],
+      "quest-next-step-set": ["sets the next step of the quest", "has its next step set by"],
+      "quest-objective-complete": ["completes an objective of the quest", "has an objective completed by"],
+      "quest-objective-reveal": ["reveals an objective of the quest", "has an objective revealed by"],
+      "quest-progress": ["advances the quest", "is advanced by"]
+    },
+    "NarrativeEvent.onCompleteEffects.region": {
+      "location-move": ["moves a location into the region", "has a location moved into it by"]
+    },
+    "NarrativeEvent.onCompleteEffects.resource": {
+      "player-resource": ["changes how much the player has of", "is changed for the player by"]
+    },
+    "NarrativeEvent.onCompleteEffects.skill": {
+      "player-skill": ["changes the level of the player in", "is changed for the player by"]
+    },
+    "NarrativeEvent.onCompleteEffects.value": {
+      "party-area": ["moves the party to", "is where the party is moved by"],
+      "party-location": ["moves the party to", "is where the party is moved by"],
+      "party-realm": ["moves the party to", "is where the party is moved by"],
+      "party-region": ["moves the party to", "is where the party is moved by"],
+      "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "quest-accept": ["makes the party accept the quest", "is accepted through"],
+      "quest-init": ["makes available the quest", "is made available by"],
+      "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
+    },
+    "NPC.currentArea": ["is in the area", "is the area of"],
+    "NPC.currentLocation": ["is at the location", "is the location of"],
+    "NPC.faction": ["belongs to the faction", "has as member"],
+    "NPC.type": ["is of the NPC type", "is the type of"],
+    "NPC.worldVoiceId": ["speaks with the voice", "is the voice of"],
+    "NPCCapability.factionId": ["belongs to the faction", "has as member"],
+    "PlacePaths.placeIds": ["has a path to", "is reached by a path from"],
+    "PremadeCharacter.replacesNpc": ["replaces the NPC", "is replaced by the premade character"],
+    "PremadeCharacter.traits": ["has the trait", "is a trait of the premade character"],
+    "PremadeCharacter.worldVoiceId": ["speaks with the voice", "is the voice of"],
+    "PremadeCharacterCapability.replacesNpcId": ["replaces the NPC", "is replaced by the premade character"],
+    "PremadeCharacterCapability.traits": ["has the trait", "is a trait of the premade character"],
+    "ProgressionSettings.levelUpTraitPool": ["offers at level-up the trait", "is offered at level-up by"],
+    "Quest.activeObjectiveId": ["has as its active objective", "is the active objective of"],
+    "Quest.completionCondition.eventId": {
+      "narrative-event-completed": ["is completed at the end of the narrative event", "completes, when it ends, the quest"]
+    },
+    "Quest.destination.area": ["leads to", "is the destination of the quest"],
+    "Quest.destination.location": ["leads to", "is the destination of the quest"],
+    "Quest.destination.region": ["leads to", "is the destination of the quest"],
+    "Quest.objectives": ["has the objective", "is an objective of"],
+    "Quest.onCompleteEffects.area": {
+      "location-image": ["changes the image of", "has its image changed by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "Quest.onCompleteEffects.entity": {
+      "known-entity": ["makes known or unknown to the players", "is made known or unknown to the players by"]
+    },
+    "Quest.onCompleteEffects.eventId": {
+      "narrative-event-start": ["starts the narrative event", "is started by"]
+    },
+    "Quest.onCompleteEffects.item": {
+      "item-add": ["gives the players the item", "is given to the players by"],
+      "item-remove": ["takes from the players the item", "is taken from the players by"]
+    },
+    "Quest.onCompleteEffects.location": {
+      "location-hidden": ["hides or reveals the location", "is hidden or revealed by"],
+      "location-image": ["changes the image of", "has its image changed by"],
+      "location-move": ["moves on the map the location", "is moved on the map by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "Quest.onCompleteEffects.npc": {
+      "npc-health": ["changes the health of", "has its health changed by"],
+      "npc-in-party": ["puts in or out of the party", "is put in or out of the party by"],
+      "npc-placement": ["moves", "is moved by"],
+      "npc-portrait": ["changes the portrait of", "has its portrait changed by"],
+      "npc-relationship": ["changes the relationship with", "has its relationship changed by"]
+    },
+    "Quest.onCompleteEffects.objectiveId": {
+      "quest-objective-complete": ["completes the objective", "is completed by"],
+      "quest-objective-reveal": ["reveals the objective", "is revealed by"]
+    },
+    "Quest.onCompleteEffects.questId": {
+      "quest-complete": ["completes the quest", "is completed by"],
+      "quest-next-step-clear": ["clears the next step of the quest", "has its next step cleared by"],
+      "quest-next-step-set": ["sets the next step of the quest", "has its next step set by"],
+      "quest-objective-complete": ["completes an objective of the quest", "has an objective completed by"],
+      "quest-objective-reveal": ["reveals an objective of the quest", "has an objective revealed by"],
+      "quest-progress": ["advances the quest", "is advanced by"]
+    },
+    "Quest.onCompleteEffects.region": {
+      "location-move": ["moves a location into the region", "has a location moved into it by"]
+    },
+    "Quest.onCompleteEffects.resource": {
+      "player-resource": ["changes how much the player has of", "is changed for the player by"]
+    },
+    "Quest.onCompleteEffects.skill": {
+      "player-skill": ["changes the level of the player in", "is changed for the player by"]
+    },
+    "Quest.onCompleteEffects.value": {
+      "party-area": ["moves the party to", "is where the party is moved by"],
+      "party-location": ["moves the party to", "is where the party is moved by"],
+      "party-realm": ["moves the party to", "is where the party is moved by"],
+      "party-region": ["moves the party to", "is where the party is moved by"],
+      "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "quest-accept": ["makes the party accept the quest", "is accepted through"],
+      "quest-init": ["makes available the quest", "is made available by"],
+      "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
+    },
+    "Quest.questLocation": ["takes place at the location", "is the place of the quest"],
+    "QuestCapability.completionCondition.eventId": {
+      "narrative-event-completed": ["is completed at the end of the narrative event", "completes, when it ends, the quest"]
+    },
+    "QuestCapability.destination.area": ["leads to", "is the destination of the quest"],
+    "QuestCapability.destination.location": ["leads to", "is the destination of the quest"],
+    "QuestCapability.destination.region": ["leads to", "is the destination of the quest"],
+    "QuestCapability.objectives": ["has the objective", "is an objective of"],
+    "QuestCapability.onCompleteEffects.area": {
+      "location-image": ["changes the image of", "has its image changed by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "QuestCapability.onCompleteEffects.entity": {
+      "known-entity": ["makes known or unknown to the players", "is made known or unknown to the players by"]
+    },
+    "QuestCapability.onCompleteEffects.eventId": {
+      "narrative-event-start": ["starts the narrative event", "is started by"]
+    },
+    "QuestCapability.onCompleteEffects.item": {
+      "item-add": ["gives the players the item", "is given to the players by"],
+      "item-remove": ["takes from the players the item", "is taken from the players by"]
+    },
+    "QuestCapability.onCompleteEffects.location": {
+      "location-hidden": ["hides or reveals the location", "is hidden or revealed by"],
+      "location-image": ["changes the image of", "has its image changed by"],
+      "location-move": ["moves on the map the location", "is moved on the map by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "QuestCapability.onCompleteEffects.npc": {
+      "npc-health": ["changes the health of", "has its health changed by"],
+      "npc-in-party": ["puts in or out of the party", "is put in or out of the party by"],
+      "npc-placement": ["moves", "is moved by"],
+      "npc-portrait": ["changes the portrait of", "has its portrait changed by"],
+      "npc-relationship": ["changes the relationship with", "has its relationship changed by"]
+    },
+    "QuestCapability.onCompleteEffects.objectiveId": {
+      "quest-objective-complete": ["completes the objective", "is completed by"],
+      "quest-objective-reveal": ["reveals the objective", "is revealed by"]
+    },
+    "QuestCapability.onCompleteEffects.questId": {
+      "quest-complete": ["completes the quest", "is completed by"],
+      "quest-next-step-clear": ["clears the next step of the quest", "has its next step cleared by"],
+      "quest-next-step-set": ["sets the next step of the quest", "has its next step set by"],
+      "quest-objective-complete": ["completes an objective of the quest", "has an objective completed by"],
+      "quest-objective-reveal": ["reveals an objective of the quest", "has an objective revealed by"],
+      "quest-progress": ["advances the quest", "is advanced by"]
+    },
+    "QuestCapability.onCompleteEffects.region": {
+      "location-move": ["moves a location into the region", "has a location moved into it by"]
+    },
+    "QuestCapability.onCompleteEffects.resource": {
+      "player-resource": ["changes how much the player has of", "is changed for the player by"]
+    },
+    "QuestCapability.onCompleteEffects.skill": {
+      "player-skill": ["changes the level of the player in", "is changed for the player by"]
+    },
+    "QuestCapability.onCompleteEffects.value": {
+      "party-area": ["moves the party to", "is where the party is moved by"],
+      "party-location": ["moves the party to", "is where the party is moved by"],
+      "party-realm": ["moves the party to", "is where the party is moved by"],
+      "party-region": ["moves the party to", "is where the party is moved by"],
+      "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "quest-accept": ["makes the party accept the quest", "is accepted through"],
+      "quest-init": ["makes available the quest", "is made available by"],
+      "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
+    },
+    "QuestTrigger.conditions.entity": {
+      "known-entity": ["tests whether the players know of", "is tested as known to the players by"]
+    },
+    "QuestTrigger.conditions.eventId": {
+      "narrative-event-status": ["tests the status of the narrative event", "has its status tested by"]
+    },
+    "QuestTrigger.conditions.item": {
+      "player-item": ["tests how many the player holds of", "is counted on the player by"]
+    },
+    "QuestTrigger.conditions.npc": {
+      "npc-area": ["tests the whereabouts of", "has its whereabouts tested by"],
+      "npc-health": ["tests the health of", "has its health tested by"],
+      "npc-health-percent": ["tests the health of", "has its health tested by"],
+      "npc-in-combat": ["tests the fighting state of", "has its fighting state tested by"],
+      "npc-in-party": ["tests the presence in the party of", "has its presence in the party tested by"],
+      "npc-in-scene": ["tests the presence in the scene of", "has its presence in the scene tested by"],
+      "npc-location": ["tests the whereabouts of", "has its whereabouts tested by"],
+      "npc-realm": ["tests the whereabouts of", "has its whereabouts tested by"],
+      "npc-region": ["tests the whereabouts of", "has its whereabouts tested by"],
+      "npc-relationship": ["tests the relationship with", "has its relationship tested by"],
+      "npc-relationship-stage": ["tests the relationship with", "has its relationship tested by"],
+      "npc-type": ["tests the type of", "has its type tested by"]
+    },
+    "QuestTrigger.conditions.questId": {
+      "quest-status": ["tests the status of the quest", "has its status tested by"]
+    },
+    "QuestTrigger.conditions.resource": {
+      "player-resource": ["tests how much the player has of", "is tested on the player by"]
+    },
+    "QuestTrigger.conditions.skill": {
+      "skill-value": ["tests the level of the player in", "is tested on the player by"]
+    },
+    "QuestTrigger.conditions.value": {
+      "npc-area": ["tests whether an NPC is in", "has the presence of an NPC tested by"],
+      "npc-location": ["tests whether an NPC is in", "has the presence of an NPC tested by"],
+      "npc-realm": ["tests whether an NPC is in", "has the presence of an NPC tested by"],
+      "npc-region": ["tests whether an NPC is in", "has the presence of an NPC tested by"],
+      "npc-type": ["tests whether an NPC is of the type", "is tested as the type of an NPC by"],
+      "party-area": ["tests whether the party is in", "has the presence of the party tested by"],
+      "party-location": ["tests whether the party is in", "has the presence of the party tested by"],
+      "party-realm": ["tests whether the party is in", "has the presence of the party tested by"],
+      "party-region": ["tests whether the party is in", "has the presence of the party tested by"],
+      "player-traits": ["tests whether the player has the trait", "is tested on the player by"],
+      "quests-completed": ["tests the completion of the quest", "has its completion tested by"],
+      "story-start": ["tests whether the game began with the story start", "is tested as the start of the game by"]
+    },
+    "QuestTrigger.effects.area": {
+      "location-image": ["changes the image of", "has its image changed by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "QuestTrigger.effects.entity": {
+      "known-entity": ["makes known or unknown to the players", "is made known or unknown to the players by"]
+    },
+    "QuestTrigger.effects.eventId": {
+      "narrative-event-start": ["starts the narrative event", "is started by"]
+    },
+    "QuestTrigger.effects.item": {
+      "item-add": ["gives the players the item", "is given to the players by"],
+      "item-remove": ["takes from the players the item", "is taken from the players by"]
+    },
+    "QuestTrigger.effects.location": {
+      "location-hidden": ["hides or reveals the location", "is hidden or revealed by"],
+      "location-image": ["changes the image of", "has its image changed by"],
+      "location-move": ["moves on the map the location", "is moved on the map by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "QuestTrigger.effects.npc": {
+      "npc-health": ["changes the health of", "has its health changed by"],
+      "npc-in-party": ["puts in or out of the party", "is put in or out of the party by"],
+      "npc-placement": ["moves", "is moved by"],
+      "npc-portrait": ["changes the portrait of", "has its portrait changed by"],
+      "npc-relationship": ["changes the relationship with", "has its relationship changed by"]
+    },
+    "QuestTrigger.effects.objectiveId": {
+      "quest-objective-complete": ["completes the objective", "is completed by"],
+      "quest-objective-reveal": ["reveals the objective", "is revealed by"]
+    },
+    "QuestTrigger.effects.questId": {
+      "quest-complete": ["completes the quest", "is completed by"],
+      "quest-next-step-clear": ["clears the next step of the quest", "has its next step cleared by"],
+      "quest-next-step-set": ["sets the next step of the quest", "has its next step set by"],
+      "quest-objective-complete": ["completes an objective of the quest", "has an objective completed by"],
+      "quest-objective-reveal": ["reveals an objective of the quest", "has an objective revealed by"],
+      "quest-progress": ["advances the quest", "is advanced by"]
+    },
+    "QuestTrigger.effects.region": {
+      "location-move": ["moves a location into the region", "has a location moved into it by"]
+    },
+    "QuestTrigger.effects.resource": {
+      "player-resource": ["changes how much the player has of", "is changed for the player by"]
+    },
+    "QuestTrigger.effects.skill": {
+      "player-skill": ["changes the level of the player in", "is changed for the player by"]
+    },
+    "QuestTrigger.effects.value": {
+      "party-area": ["moves the party to", "is where the party is moved by"],
+      "party-location": ["moves the party to", "is where the party is moved by"],
+      "party-realm": ["moves the party to", "is where the party is moved by"],
+      "party-region": ["moves the party to", "is where the party is moved by"],
+      "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "quest-accept": ["makes the party accept the quest", "is accepted through"],
+      "quest-init": ["makes available the quest", "is made available by"],
+      "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
+    },
+    "Region.parentRealm": ["is in the realm", "contains the region"],
+    "StartingItems.items.item": ["gives at the start the item", "is given at the start by"],
+    "StoryStart.authoredOpening.locationOpenings.location": ["has an opening written for the location", "has an opening written for it in"],
+    "StoryStart.authoredOpening.sceneNPCs": ["opens with, in the scene,", "is in the opening scene of"],
+    "StoryStart.locationAreas": ["starts in the area", "is a starting area of"],
+    "StoryStart.locations": ["starts at the location", "is a starting location of"],
+    "StoryStart.startingPartyNPCs": ["starts with, in the party,", "starts in the party of"],
+    "StoryStart.startingQuests": ["starts with the quest", "is a starting quest of"],
+    "Trait.abilities": ["grants the ability", "is granted by the trait"],
+    "Trait.excludedBy": ["is excluded by", "excludes the trait"],
+    "Trait.requirements.variable": {
+      "resource": ["requires", "is required by"],
+      "skill": ["requires", "is required by"],
+      "trait": ["requires", "is required by"]
+    },
+    "Trait.resources.resource": ["modifies the resource", "is modified by the trait"],
+    "Trait.skills.skill": ["modifies the skill", "is modified by the trait"],
+    "Trait.startingItems.item": ["gives at the start the item", "is given at the start by"],
+    "Trait.unlockedBy": ["is unlocked by", "unlocks the trait"],
+    "TraitCategory.subcategories.traits": ["offers, in a subcategory, the trait", "is offered in a subcategory of"],
+    "TraitCategory.traits": ["offers the trait", "is offered in the category"],
+    "Transform.parentId": ["is placed inside", "has placed inside it"],
+    "TriggerDefinition.conditions.entity": {
+      "known-entity": ["tests whether the players know of", "is tested as known to the players by"]
+    },
+    "TriggerDefinition.conditions.eventId": {
+      "narrative-event-status": ["tests the status of the narrative event", "has its status tested by"]
+    },
+    "TriggerDefinition.conditions.item": {
+      "player-item": ["tests how many the player holds of", "is counted on the player by"]
+    },
+    "TriggerDefinition.conditions.npc": {
+      "npc-area": ["tests the whereabouts of", "has its whereabouts tested by"],
+      "npc-health": ["tests the health of", "has its health tested by"],
+      "npc-health-percent": ["tests the health of", "has its health tested by"],
+      "npc-in-combat": ["tests the fighting state of", "has its fighting state tested by"],
+      "npc-in-party": ["tests the presence in the party of", "has its presence in the party tested by"],
+      "npc-in-scene": ["tests the presence in the scene of", "has its presence in the scene tested by"],
+      "npc-location": ["tests the whereabouts of", "has its whereabouts tested by"],
+      "npc-realm": ["tests the whereabouts of", "has its whereabouts tested by"],
+      "npc-region": ["tests the whereabouts of", "has its whereabouts tested by"],
+      "npc-relationship": ["tests the relationship with", "has its relationship tested by"],
+      "npc-relationship-stage": ["tests the relationship with", "has its relationship tested by"],
+      "npc-type": ["tests the type of", "has its type tested by"]
+    },
+    "TriggerDefinition.conditions.questId": {
+      "quest-status": ["tests the status of the quest", "has its status tested by"]
+    },
+    "TriggerDefinition.conditions.resource": {
+      "player-resource": ["tests how much the player has of", "is tested on the player by"]
+    },
+    "TriggerDefinition.conditions.skill": {
+      "skill-value": ["tests the level of the player in", "is tested on the player by"]
+    },
+    "TriggerDefinition.conditions.value": {
+      "npc-area": ["tests whether an NPC is in", "has the presence of an NPC tested by"],
+      "npc-location": ["tests whether an NPC is in", "has the presence of an NPC tested by"],
+      "npc-realm": ["tests whether an NPC is in", "has the presence of an NPC tested by"],
+      "npc-region": ["tests whether an NPC is in", "has the presence of an NPC tested by"],
+      "npc-type": ["tests whether an NPC is of the type", "is tested as the type of an NPC by"],
+      "party-area": ["tests whether the party is in", "has the presence of the party tested by"],
+      "party-location": ["tests whether the party is in", "has the presence of the party tested by"],
+      "party-realm": ["tests whether the party is in", "has the presence of the party tested by"],
+      "party-region": ["tests whether the party is in", "has the presence of the party tested by"],
+      "player-traits": ["tests whether the player has the trait", "is tested on the player by"],
+      "quests-completed": ["tests the completion of the quest", "has its completion tested by"],
+      "story-start": ["tests whether the game began with the story start", "is tested as the start of the game by"]
+    },
+    "TriggerDefinition.effects.area": {
+      "location-image": ["changes the image of", "has its image changed by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "TriggerDefinition.effects.entity": {
+      "known-entity": ["makes known or unknown to the players", "is made known or unknown to the players by"]
+    },
+    "TriggerDefinition.effects.eventId": {
+      "narrative-event-start": ["starts the narrative event", "is started by"]
+    },
+    "TriggerDefinition.effects.item": {
+      "item-add": ["gives the players the item", "is given to the players by"],
+      "item-remove": ["takes from the players the item", "is taken from the players by"]
+    },
+    "TriggerDefinition.effects.location": {
+      "location-hidden": ["hides or reveals the location", "is hidden or revealed by"],
+      "location-image": ["changes the image of", "has its image changed by"],
+      "location-move": ["moves on the map the location", "is moved on the map by"],
+      "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]
+    },
+    "TriggerDefinition.effects.npc": {
+      "npc-health": ["changes the health of", "has its health changed by"],
+      "npc-in-party": ["puts in or out of the party", "is put in or out of the party by"],
+      "npc-placement": ["moves", "is moved by"],
+      "npc-portrait": ["changes the portrait of", "has its portrait changed by"],
+      "npc-relationship": ["changes the relationship with", "has its relationship changed by"]
+    },
+    "TriggerDefinition.effects.objectiveId": {
+      "quest-objective-complete": ["completes the objective", "is completed by"],
+      "quest-objective-reveal": ["reveals the objective", "is revealed by"]
+    },
+    "TriggerDefinition.effects.questId": {
+      "quest-complete": ["completes the quest", "is completed by"],
+      "quest-next-step-clear": ["clears the next step of the quest", "has its next step cleared by"],
+      "quest-next-step-set": ["sets the next step of the quest", "has its next step set by"],
+      "quest-objective-complete": ["completes an objective of the quest", "has an objective completed by"],
+      "quest-objective-reveal": ["reveals an objective of the quest", "has an objective revealed by"],
+      "quest-progress": ["advances the quest", "is advanced by"]
+    },
+    "TriggerDefinition.effects.region": {
+      "location-move": ["moves a location into the region", "has a location moved into it by"]
+    },
+    "TriggerDefinition.effects.resource": {
+      "player-resource": ["changes how much the player has of", "is changed for the player by"]
+    },
+    "TriggerDefinition.effects.skill": {
+      "player-skill": ["changes the level of the player in", "is changed for the player by"]
+    },
+    "TriggerDefinition.effects.value": {
+      "party-area": ["moves the party to", "is where the party is moved by"],
+      "party-location": ["moves the party to", "is where the party is moved by"],
+      "party-realm": ["moves the party to", "is where the party is moved by"],
+      "party-region": ["moves the party to", "is where the party is moved by"],
+      "player-traits": ["gives or removes the trait", "is given or removed by"],
+      "quest-accept": ["makes the party accept the quest", "is accepted through"],
+      "quest-init": ["makes available the quest", "is made available by"],
+      "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
+    }
+  }
+}

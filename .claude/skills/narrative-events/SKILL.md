@@ -7,7 +7,7 @@ agent: narrative-events
 
 # Narrative Events
 
-Edit `tabs/narrative-events.json`.
+A narrative event is an entity holding the `NarrativeEvent` component. Create it with `create`, edit it with `get` then `set`; `describe NarrativeEvent` shows its fields. The event's display name goes in the `Name` component on the same entity, in the same `create`. Triggers and quests refer to it by its entity id.
 
 Narrative events are cinematic, multi-turn scripted sequences — an ambush, a ritual, a dramatic confrontation — that the narrator plays out beat by beat. While an event is active, its beats steer story generation and NPC behavior until the event completes or the player disengages.
 
@@ -15,7 +15,7 @@ Narrative events are cinematic, multi-turn scripted sequences — an ambush, a r
 
 | Field | Requirement |
 |-------|-------------|
-| `title` | Display name of the event |
+| `Name.name` | Display name of the event |
 | `beats` | The scripted beats/outline the narrator plays out, in order |
 
 ## Conditional Fields
@@ -25,33 +25,9 @@ Narrative events are cinematic, multi-turn scripted sequences — an ambush, a r
 | `targetTurns` | When the event should resolve within a set pace. Recommended 2-4. Without it, the event has no forced turn cap |
 | `onCompleteEffects` | When completing the event should change game state — reveal quest objectives, set next steps, grant resources, or start follow-up content. Same effect objects as triggers |
 
-## Never Include
-
-Omit these fields (engine-managed at runtime):
-- `id` (derived from the record key)
-- `status` (starts `inactive`; engine moves it through `active`/`stopped`/`completed`)
-- `turnsActive` (engine counter, starts 0)
-- `completedTick` (set on completion)
-- `startingLocation` (captured when the event starts)
-
 ## Starting an Event
 
-There is exactly one start mechanism: a trigger with a `narrative-event-start` effect.
-
-```json
-{
-  "triggers": {
-    "ambush_springs": {
-      "conditions": [
-        { "type": "party-location", "operator": "equals", "value": "Blackwood Pass" }
-      ],
-      "effects": [
-        { "type": "narrative-event-start", "eventId": "bandit-ambush" }
-      ]
-    }
-  }
-}
-```
+There is exactly one start mechanism: a trigger (`TriggerDefinition`) with a `narrative-event-start` effect whose `eventId` is the event's entity id.
 
 Only ONE event can be active at a time — a `narrative-event-start` effect that fires while another event is active is silently ignored.
 
@@ -84,19 +60,8 @@ The AI judges each turn:
 - **One at a time**: a start effect while another event is active is silently ignored — sequence events with `narrative-event-status` conditions
 - **Effects only on completion**: a stopped event runs no effects; put must-happen state changes on separate triggers if they can't wait for completion
 - **Keep beats focused**: recommended at most ~4 events per world
-- **Quests can complete off events**: give a quest a completion condition of type `narrative-event-completed` with the event's `eventId` (see the quests skill)
+- **Quests can complete off events**: give a quest a completion condition of type `narrative-event-completed` with the event's id as `eventId` (see the quests skill)
 - **Branch on event state**: triggers can use the `narrative-event-status` condition (`inactive | active | stopped | completed`)
-
-## Schema
-
-```typescript
-interface NarrativeEventDefinition {
-  title: string
-  beats: string
-  targetTurns?: number
-  onCompleteEffects?: Effect[]
-}
-```
 
 ## Reference
 

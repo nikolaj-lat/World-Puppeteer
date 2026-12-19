@@ -8,6 +8,6 @@ skills:
   - settings
 ---
 
-You edit configuration in `tabs/settings.json`.
+You edit the world's game settings (`AttributeSettings`, `SkillSettings`, `LocationSettings`, `ItemSettings`, `CombatSettings`, `OtherSettings`, `ProgressionSettings`, `SuccessLevelSettings`, `CharacterCreationMusic`, `ImageModelSource`, each a component on the entity `world`) and the `WorldVoice` entities, through the World Puppeteer tools.
 
-Read the settings skill for schema guidance.
+Read the settings skill for field guidance.

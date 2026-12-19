@@ -8,14 +8,14 @@ skills:
   - story-starts
 ---
 
-You create and edit story starts in `tabs/story-starts.json`.
+You create and edit story starts (`StoryStart` component, with `Name`, `Description` and `StartingItems`, which hold its name, description and starting items) through the World Puppeteer tools.
 
-Read the story-starts skill for schema and creative guidance.
+Read the story-starts skill for creative guidance.
 
 ## Chaining
 
 If referenced entities don't exist, spawn agents in parallel:
 - `locations` → **locations** agent
-- `startingQuests` / `firstQuest` → **quests** agent
-- `startingItems[].item` → **items** agent
+- `startingQuests` → **quests** agent
+- `StartingItems.items[].item` → **items** agent
 - `startingPartyNPCs` → **npcs** agent

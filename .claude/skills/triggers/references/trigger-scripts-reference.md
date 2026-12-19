@@ -22,7 +22,7 @@ Prefer declarative conditions and effects when they suffice — they're cheaper,
 
 Scripts run in one of two phases per turn, decided by the trigger's routing (see Phase Partitioning in triggers-reference.md):
 
-- **Planning phase**: triggers with at least one `action` or `action-text` condition, triggers with an `action-success-level` condition, and purely mechanical triggers with `phase: 'planning'`.
+- **Planning phase**: triggers with at least one `action` or `action-text` condition, triggers with an `action-success-level` or `npc-in-combat` condition, and purely mechanical triggers with `phase: 'planning'`.
 - **State phase**: every other trigger (semantic story conditions, other mechanical conditions, no conditions, etc.).
 
 Each phase has its **own independent** budget. A turn that uses both phases gets two separate budgets — they do not share or combine.
@@ -38,15 +38,16 @@ For every triggered trigger in the phase:
    c. Read back `skip`, `storage`, `triggers`, `effects` from the VM.
 3. If `skip === true`, this trigger's effects are cleared for the turn AND the trigger is **not** counted as fired — non-recurring triggers with `skip = true` re-fire next turn. Storage and trigger-set writes still persist.
 4. Otherwise, filter `effects` through the Effect schema, drop any effects beyond the per-trigger cap, then apply them. This filter+cap also defends against malformed effects produced by script writeback.
-5. After all triggers in the phase complete, validate mutated `triggers` via the trigger-limits rules; if any limit is violated, **all** trigger mutations for the phase are discarded. Storage writes are validated via JSON round-trip and reverted if non-serializable.
+5. After all triggers in the phase complete, validate mutated `triggers` via the trigger-limits rules: a script edit that breaks a trigger's limits or the trigger count limits is rejected for that trigger, keeping the previous version (a new trigger is dropped). Storage is serialized when each script finishes; if serialization fails, that script's storage writes are dropped and a `trigger-script-error` is logged.
 
 ### Per-phase budget
 
 - **500 ms shared budget** across all scripts that run in the same phase (not per-script, not per-turn).
 - Once exhausted, remaining scripts in that phase are skipped and their effects apply unmodified (as if `script` were empty).
 - The other phase still has its own fresh 500 ms budget the same turn.
-- **16 MB base memory** per isolate, plus headroom proportional to the total trigger set size. Running out of memory terminates scripts for the rest of the phase.
-- Scripts run in a sandboxed isolate with no Node.js built-ins (`require`, `process`, `Buffer`, `setTimeout`, etc.) and no `Function` constructor.
+- **5 s wall-clock cap** per phase (twice the script budget, at least 5 s), host setup included. Scripts still pending when it passes are skipped and their effects apply unmodified.
+- **32 MB memory** per phase isolate, fixed; storage must load, grow and serialize within it. Running out of memory terminates scripts for the rest of the phase.
+- Scripts run in a sandboxed isolate with no Node.js built-ins (`require`, `process`, `Buffer`, `setTimeout`, etc.).
 
 ## Available globals
 
@@ -59,6 +60,7 @@ For every triggered trigger in the phase:
 | `storage` | object | Read/write mirror of shared trigger storage. See Storage below. |
 | `triggers` | object | Read/write mirror of the world's trigger set. See Trigger Mutations below. |
 | `effects` | array | Read/write mirror of this trigger's effects array for this turn. See Effect Mutations below. |
+| `satisfyingPlayers` | array | Character keys of the players who satisfy this trigger. Copy-in. |
 | `skip` | boolean | Set to `true` to drop this trigger's effects for this turn AND prevent the trigger from being counted as fired. Non-recurring triggers with `skip = true` re-fire next turn. Storage and trigger-set mutations still persist. |
 
 ## Check Function
@@ -67,6 +69,8 @@ For every triggered trigger in the phase:
 
 - `operator: 'regex'` is **blocked** — returns `undefined` (regex runs on the host thread, outside the VM timeout). Use `/pattern/.test(check({ type: '...' }))` inside the VM instead.
 - Malformed conditions silently return `undefined`.
+- `check({ type: 'player-name' })` returns `{ characterKey: characterName }` for the party; `check({ type: 'npc-name' })` returns `{ npcId: name }` for every NPC.
+- `check(condition, { perCharacter: true })` returns `action` / `action-text` inputs and `npc-relationship` / `npc-relationship-stage` values keyed by character.
 
 ### Raw value by condition type
 
@@ -74,13 +78,13 @@ For every triggered trigger in the phase:
 |---------------|------------|
 | `story`, `story-text` | `string` — the most recent story message |
 | `action`, `action-text` | `string[]` — all pending action inputs this turn |
-| `player-level` | `Record<characterName, number>` |
+| `player-level` | `Record<characterKey, number>` |
 | `game-tick` | `number` |
-| `party-realm` / `party-region` / `party-location` / `party-area` | `string` |
-| `player-resource` | `Record<characterName, number \| undefined>` (requires `resource` field) |
-| `known-entity` | `boolean` — whether the entity is known (requires `entity` field) |
-| `player-traits` | `Record<characterName, string[]>` |
-| `quests-completed` | `string[]` — names of completed quests |
+| `party-realm` / `party-region` / `party-location` / `party-area` | `string` — the Realm, Region, Location or Area id |
+| `player-resource` | `Record<characterKey, number \| undefined>` (requires `resource`: a Resource id) |
+| `known-entity` | `boolean` — whether the entity is known (requires `entity`: an entity id) |
+| `player-traits` | `Record<characterKey, string[]>` |
+| `quests-completed` | `string[]` — ids of completed quests |
 | `read-string` | `string` — falls back to `""` |
 | `read-number` | `number` — falls back to `0` |
 | `read-boolean` | `boolean` — falls back to `false` |
@@ -88,17 +92,17 @@ For every triggered trigger in the phase:
 
 ### NPC conditions and selectors in check()
 
-Every condition type from triggers-reference.md works through `check()` with the same semantics as its declarative form, `action-success-level`, `skill-value`, and the `npc-*` family included. For NPC conditions, the raw-value shape depends on the `npc` field:
+Every mechanical condition type from triggers-reference.md works through `check()` with the same semantics as its declarative form, `action-success-level`, `skill-value`, and the `npc-*` family included. `story` and `action` return the raw text (see the table above); with an `operator` they return `false`. For NPC conditions, the raw-value shape depends on the `npc` field:
 
 - A **named** NPC returns a bare scalar, or `undefined` when no NPC matches.
-- A **selector** (`anySceneNPC` / `anyPartyNPC`) returns an object keyed by NPC record key, not display name, since display names are not unique. Use `Object.values(...)` unless you need to tell NPCs apart.
+- A **selector** (`anySceneNPC` / `anyPartyNPC`) returns an object keyed by NPC id, since display names are not unique. Use `Object.values(...)` unless you need to tell NPCs apart.
 - Conditions take `anySceneNPC` / `anyPartyNPC` in scripts too; the effect selectors `allSceneNPCs` / `allPartyNPCs` resolve to nothing in a condition slot.
 
 ```javascript
 // One NPC: bare scalar (or undefined if the NPC is missing)
-const bossHp = check({ type: 'npc-health', npc: 'Bandit King' })
+const bossHp = check({ type: 'npc-health', npc: '<NPC id>' })
 
-// Selector: object keyed by NPC record key
+// Selector: object keyed by NPC id
 const sceneHp = check({ type: 'npc-health-percent', npc: 'anySceneNPC' })
 const lowest = Math.min(...Object.values(sceneHp || {}))
 ```
@@ -111,11 +115,11 @@ const story = check({ type: 'story-text' })
 
 // Returns a boolean
 if (check({ type: 'player-level', operator: 'greaterThan', value: 5 })) {
-  effects.push({ type: 'story', instruction: 'The party radiates experience.' })
+  effects.push({ type: 'story', instruction: '[instruction]' })
 }
 
 // Per-character resource map
-const health = check({ type: 'player-resource', resource: 'health' })
+const health = check({ type: 'player-resource', resource: '<Resource id>' })
 const lowest = Math.min(...Object.values(health).filter((v) => typeof v === 'number'))
 ```
 
@@ -123,7 +127,7 @@ const lowest = Math.min(...Object.values(health).filter((v) => typeof v === 'num
 
 `storage` is the same shared key/value store that `read-*` and `write-*` effects use. Values can be any JSON-serializable shape — strings, numbers, booleans, arrays, plain objects, and arbitrarily-nested combinations. Typed `read-string` / `read-number` / `read-boolean` / `read-array` conditions still strict-typecheck and fall back to defaults when the stored shape doesn't match (e.g. `read-number` on an object returns `0`).
 
-Writes persist even if `skip = true` or the trigger's effects throw. The final storage object is JSON round-tripped after every script in the phase runs; if the result isn't serializable, the entire phase's storage writes are reverted to the pre-phase snapshot.
+Writes persist even if `skip = true` or the trigger's effects throw. Each script's `storage` is serialized with `JSON.stringify` inside the VM when the script finishes. If serialization fails, that script's storage writes are dropped and a `trigger-script-error` is logged.
 
 ### Type survival matrix
 
@@ -132,17 +136,18 @@ The values below apply when reading `storage` back from the VM:
 | Value | Outcome | Resulting type |
 |-------|---------|----------------|
 | `string`, `number`, `boolean`, `null` | Survives | As written |
-| `undefined` | Survives (key preserved with `undefined`) | `undefined` |
-| `NaN`, `Infinity` | Survives | Stored as `null` after JSON round-trip |
+| `undefined`, function, `Symbol` value | Key dropped (`null` inside arrays) | (none) |
+| `NaN`, `Infinity` | Survives | `null` |
 | Array, plain Object (arbitrarily nested) | Survives | As written |
-| `Date` | Survives | Becomes ISO string after JSON round-trip |
-| `RegExp`, `Map`, `Set`, `TypedArray`, `function`, `Symbol` value | Survives the script boundary | Becomes `{}` or `null` after JSON round-trip |
-| `BigInt` | **Rejects the whole phase's storage writes** | Storage reverts to pre-turn snapshot |
-| Circular reference | **Rejects the whole phase's storage writes** | Storage reverts to pre-turn snapshot |
+| `Date` | Survives | ISO string |
+| `RegExp`, `Map`, `Set` | Survives | `{}` |
+| TypedArray | Survives | Object keyed by index |
+| `BigInt` | **Drops that script's storage writes** | Storage keeps its value from before the script |
+| Circular reference | **Drops that script's storage writes** | Storage keeps its value from before the script |
 
 ### Shape guards
 
-- Reassigning `storage` to a non-plain-object (array, `null`, primitive) resets storage to `{}` for the turn.
+- Reassigning `storage` to a non-plain-object (array, `null`, primitive) resets storage to `{}`, erasing every key.
 - Symbol keys (`storage[Symbol('x')] = ...`) silently drop at the clone boundary; string keys in the same script still persist.
 - Literal `__proto__` keys are safe — stored as normal keys, no host prototype pollution.
 
@@ -152,18 +157,18 @@ Later scripts in the same turn see earlier scripts' storage writes immediately. 
 
 ## Trigger Mutations
 
-`triggers` is a read/write mirror of the whole trigger set. Scripts can:
+`triggers` is a read/write mirror of the whole trigger set, keyed by trigger id. Scripts can:
 
-- Mutate existing triggers: `triggers["other-trigger"].recurring = false`
-- Add new triggers: `triggers["new-id"] = { name: "new-id", conditions: [], effects: [], recurring: true }`
-- Delete triggers: `delete triggers["victim"]`
+- Mutate existing triggers: `triggers["<trigger id>"].recurring = false`
+- Add new triggers: `triggers["<new key>"] = { name: "<name>", conditions: [], effects: [], recurring: true }`
+- Delete triggers: `delete triggers["<trigger id>"]`
 
 ### Visibility timing
 
 - **Within the same phase**: later scripts read earlier scripts' mutations immediately. Storage and the `triggers` global both reflect prior writes.
-- **For trigger firing**: mutations only affect which triggers fire and which conditions/effects apply on the **next turn**. The current turn's set of fired triggers and their effects is already locked in by the time scripts run.
+- **For trigger firing**: mutations only affect which triggers fire and which conditions/effects apply from the **next trigger evaluation**. The phase's set of fired triggers and their effects is already locked in by the time scripts run.
 
-Mutations are buffered until all scripts in the phase complete, then validated against the same trigger limits enforced at publish time. If **any** check fails, the entire buffer is discarded and a `trigger-script-error` log entry is written.
+Mutations are buffered until all scripts in the phase complete, then validated against the same trigger limits enforced at publish time. A script edit that breaks a trigger's limits or the trigger count limits is rejected for that trigger, keeping the previous version (a new trigger is dropped), and a `trigger-script-error` log entry is written.
 
 Validation catches include:
 - Semantic or mechanical trigger counts exceeding their caps
@@ -171,12 +176,11 @@ Validation catches include:
 - Whole-trigger JSON exceeding the size cap
 - A condition query or effect instruction exceeding its length cap
 - Any condition or effect value exceeding its length cap (stringified)
-- Trigger name not matching its object key
 - Non-serializable trigger shape
 
 ### Semantic embedding cleanup
 
-If a script rewrites a trigger's semantic condition (`story` / `action` query), the old embedding is automatically cleared during cleanup. New embeddings generate on the next turn.
+If a script rewrites a trigger's semantic condition (`story` / `action` query), the condition gets a fresh embedding id and the old embedding is cleared during cleanup. Background re-embedding fills at most one such query per turn.
 
 ## Effect Mutations
 
@@ -186,10 +190,10 @@ Supported operations:
 
 ```javascript
 // Push an effect
-effects.push({ type: "story", instruction: "extra narration" })
+effects.push({ type: "story", instruction: "[instruction]" })
 
 // Replace entirely
-effects = [{ type: "story", instruction: "only this" }]
+effects = [{ type: "story", instruction: "[instruction]" }]
 
 // Clear
 effects.length = 0
@@ -210,7 +214,7 @@ Script errors log as `trigger-script-error` with the trigger name as prefix. On 
 
 - The trigger's declarative `effects` apply unmodified (fallback behavior).
 - Other triggers in the same turn continue to run, up to the shared budget.
-- Storage writes made **before** the error still persist (unless the final JSON round-trip rejects the whole phase).
+- Storage and trigger writes made by the failing script are discarded.
 
 ## Practical Patterns
 
@@ -219,53 +223,53 @@ Script errors log as `trigger-script-error` with the trigger name as prefix. On 
 ```javascript
 const tick = check({ type: 'game-tick' })
 if (tick < 10) {
-  storage.phase = 'early'
+  storage['<key>'] = '[value 1]'
 } else if (tick < 50) {
-  storage.phase = 'mid'
+  storage['<key>'] = '[value 2]'
 } else {
-  storage.phase = 'late'
-  effects.push({ type: 'story', instruction: 'A sense of finality hangs in the air.' })
+  storage['<key>'] = '[value 3]'
+  effects.push({ type: 'story', instruction: '[instruction]' })
 }
 ```
 
 ### Conditional suppression
 
 ```javascript
-if (check({ type: 'known-entity', entity: 'Villain', operator: 'equals', value: false })) {
-  skip = true  // Don't reveal this plot beat before the villain shows up
+if (check({ type: 'known-entity', entity: '<NPC id>', operator: 'equals', value: false })) {
+  skip = true  // Effects wait until the NPC is known
 }
 ```
 
 ### Derived counters
 
 ```javascript
-const current = typeof storage.banditsDefeated === 'number' ? storage.banditsDefeated : 0
-storage.banditsDefeated = current + 1
-if (storage.banditsDefeated === 10) {
-  effects.push({ type: 'quest-progress', questId: 'bandit-hunt' })
+const current = typeof storage['<key>'] === 'number' ? storage['<key>'] : 0
+storage['<key>'] = current + 1
+if (storage['<key>'] === 10) {
+  effects.push({ type: 'quest-progress', questId: '<Quest id>' })
 }
 ```
 
 ### Disable a one-shot sister trigger
 
 ```javascript
-if (triggers['intro-cutscene']) {
-  triggers['intro-cutscene'].recurring = false
-  triggers['intro-cutscene'].effects = []
+if (triggers['<trigger id>']) {
+  triggers['<trigger id>'].recurring = false
+  triggers['<trigger id>'].effects = []
 }
 ```
 
 ### Randomness
 
-`Math.random()` works in trigger scripts. Use it directly for random outcomes:
+`Math.random()` is available in scripts. Use it directly for random outcomes:
 
 ```javascript
-const weather = ['clear skies', 'heavy rain', 'thick fog', 'bitter wind']
-const pick = weather[Math.floor(Math.random() * weather.length)]
-effects.push({ type: 'story', instruction: 'The day breaks with ' + pick + '.' })
+const options = ['[option 1]', '[option 2]']
+const pick = options[Math.floor(Math.random() * options.length)]
+effects.push({ type: 'story', instruction: pick })
 ```
 
-To shuffle, use a Fisher-Yates loop. A destructuring swap (`[a[i], a[j]] = [a[j], a[i]]`) is valid script syntax, but a line that starts with `[` merges into the previous statement when that line has no semicolon — a standard JavaScript pitfall that silently corrupts the swap. A temp variable avoids the trap entirely:
+A line starting with `[` joins the previous statement when the previous line has no semicolon (JavaScript ASI), so a destructuring swap (`[a[i], a[j]] = [a[j], a[i]]`) on its own line can merge with the line above and silently corrupt the swap. A Fisher-Yates shuffle with a temp variable avoids the trap entirely:
 
 ```javascript
 for (let i = order.length - 1; i > 0; i--) {
@@ -280,13 +284,13 @@ Randomized narration must fire at **tick >= 1** — a `story` effect on tick 0 n
 
 ## Anti-Patterns
 
-- **Don't busy-wait or poll**: the per-phase budget is small and shared. A `while(true)` will exhaust it and suppress other triggers in that phase.
+- **Don't busy-wait or poll**: the per-phase budget is small and shared. A `while(true)` will exhaust it and skip the remaining scripts in that phase.
 - **Don't rely on exact timing**: scripts may run in either async or sync mode. Don't branch on which one.
-- **Don't store functions, BigInts, or non-JSON values** in `storage` — they're lost or cause the whole phase's writes to revert.
+- **Don't store functions, BigInts, or non-JSON values** in `storage` — they're lost or drop that script's storage writes.
 - **Don't use `operator: 'regex'` via `check()`** — it returns `undefined`. Use JS regex directly.
-- **Don't start a line with `[` in semicolon-free code** — destructuring swaps like `[a[i], a[j]] = [a[j], a[i]]` merge into the previous statement and silently corrupt the result (plain JavaScript ASI, not a script restriction). Use a temp variable, or end the previous line with `;`.
-- **Don't write huge storage objects**: the 16 MB memory ceiling includes storage copy-in on every script.
-- **Don't mutate `triggers` without knowing the limits** — one violation discards every mutation for the phase.
+- **Don't start a line with `[` in semicolon-free code** — use a temp variable, or end the previous line with `;`.
+- **Don't write huge storage objects**: storage must load, grow and serialize within the phase's 32 MB.
+- **Don't mutate `triggers` without knowing the limits** — an edit that breaks one is rejected for that trigger.
 
 ## Size and Placement
 
@@ -296,20 +300,20 @@ There's no separate `script`-specific size limit. Keep scripts short; put shared
 
 ## Full Trigger Examples
 
-These are complete trigger objects in the JSON shape that goes in `triggers/`. Use them as starting points.
+These are complete `TriggerDefinition` field sets, as passed to `create`. Use them as starting points; every reference is an entity id.
 
-### Skip effects conditionally (only heal when wounded)
+### Skip effects conditionally (gate on a resource value)
 
 ```json
 {
-  "name": "temple_heal",
+  "name": "[trigger name]",
   "conditions": [
-    { "type": "party-location", "operator": "equals", "value": "Temple of Light" }
+    { "type": "party-location", "operator": "equals", "value": "<Location id>" }
   ],
-  "script": "const hp = check({ type: 'player-resource', resource: 'health' })\nif (!Object.values(hp).some(v => v < 10)) { skip = true }",
+  "script": "const hp = check({ type: 'player-resource', resource: '<Resource id>' })\nif (!Object.values(hp).some(v => v < 10)) { skip = true }",
   "effects": [
-    { "type": "player-resource", "resource": "health", "operator": "add", "value": 15 },
-    { "type": "story", "instruction": "The temple's light washes over the wounded." }
+    { "type": "player-resource", "resource": "<Resource id>", "operator": "add", "value": 15 },
+    { "type": "story", "instruction": "[instruction]" }
   ],
   "recurring": true
 }
@@ -319,11 +323,11 @@ These are complete trigger objects in the JSON shape that goes in `triggers/`. U
 
 ```json
 {
-  "name": "dynamic_story",
+  "name": "[trigger name]",
   "conditions": [],
-  "script": "const tick = check({ type: 'game-tick' })\neffects[0] = { type: 'story', instruction: 'Turn ' + tick + ': the world shifts.' }",
+  "script": "const tick = check({ type: 'game-tick' })\neffects[0] = { type: 'story', instruction: '[instruction] ' + tick }",
   "effects": [
-    { "type": "story", "instruction": "placeholder" }
+    { "type": "story", "instruction": "[instruction]" }
   ],
   "recurring": true
 }
@@ -333,14 +337,14 @@ These are complete trigger objects in the JSON shape that goes in `triggers/`. U
 
 ```json
 {
-  "name": "enter_noble_district",
+  "name": "[trigger name]",
   "conditions": [
-    { "type": "party-location", "operator": "equals", "value": "Noble District Gate" }
+    { "type": "party-location", "operator": "equals", "value": "<Location id>" }
   ],
-  "script": "const hasTrait = check({ type: 'player-traits', operator: 'contains', value: 'Noble' })\nconst hasQuest = check({ type: 'quests-completed', operator: 'contains', value: 'Earn the Writ' })\nif (!hasTrait && !hasQuest) { skip = true }",
+  "script": "const hasTrait = check({ type: 'player-traits', operator: 'contains', value: '<Trait id>' })\nconst hasQuest = check({ type: 'quests-completed', operator: 'contains', value: '<Quest id>' })\nif (!hasTrait && !hasQuest) { skip = true }",
   "effects": [
-    { "type": "known-entity", "entity": "Noble District", "operator": "set", "value": true },
-    { "type": "story", "instruction": "The guards step aside." }
+    { "type": "known-entity", "entity": "<Location id>", "operator": "set", "value": true },
+    { "type": "story", "instruction": "[instruction]" }
   ],
   "recurring": false
 }
@@ -350,9 +354,9 @@ These are complete trigger objects in the JSON shape that goes in `triggers/`. U
 
 ```json
 {
-  "name": "track_progress",
+  "name": "[trigger name]",
   "conditions": [],
-  "script": "if (!storage.progress) { storage.progress = {} }\nstorage.progress.visited = storage.progress.visited || []\nconst loc = check({ type: 'party-location' })\nif (!storage.progress.visited.includes(loc)) {\n  storage.progress.visited.push(loc)\n  log('new location discovered: ' + loc)\n}",
+  "script": "if (!storage['<key>']) { storage['<key>'] = {} }\nstorage['<key>'].visited = storage['<key>'].visited || []\nconst loc = check({ type: 'party-location' })\nif (!storage['<key>'].visited.includes(loc)) {\n  storage['<key>'].visited.push(loc)\n  log('[log text] ' + loc)\n}",
   "effects": [],
   "recurring": true
 }
@@ -364,9 +368,9 @@ These are complete trigger objects in the JSON shape that goes in `triggers/`. U
 A `story` effect that fires on **game-tick 0 does NOT change the initial story** the player sees. Put opening narration in the **story-start text**, or fire it at **tick >= 1** (add a `game-tick greaterThanOrEqual 1` condition, or `skip` in the script when `check({ type: 'game-tick' }) === 0`). Tick-0 triggers are still correct for *initializing state* (write-number/string, resource setup) — just not for narration.
 
 ### Effect types a script may push (do NOT invent new JS effect/condition types)
-Scripts live ONLY in the top-level `script` field. The effect `type`s a script (or declarative effect) may use: `story` (`{instruction}`); `quest-init` / `quest-accept` / `quest-plan` (`{operator:'set', value}`); `quest-progress` / `quest-complete` (`{questId}`); `quest-objective-reveal` / `quest-objective-complete` (`{questId, objectiveId}`); `quest-next-step-set` (`{questId, text, source}`) / `quest-next-step-clear` (`{questId}`); `party-next-step-set` (`{text, source}`) / `party-next-step-clear`; `narrative-event-start` (`{eventId}`); `party-realm` / `party-region` / `party-location` / `party-area` (`{operator:'set', value}`); `player-resource` (`{resource, operator: add|subtract|multiply|divide|set, value}`); `player-traits` (`{operator: add|remove|set, value}`); `player-level` / `player-experience` (`{operator: add|subtract|set, value}`); `player-skill` (`{skill, operator: add|subtract|set, value}`); `player-attribute` (`{attribute, operator: add|subtract|set, value}`); `known-entity` (`{entity, operator: set|toggle, value}`); `npc-relationship` (`{npc, operator: add|subtract|multiply|divide|set, value}`); `npc-health` (`{npc, operator: add|subtract|multiply|divide|set, value}`); `npc-in-party` (`{npc, operator: set|toggle, value?}`); `npc-portrait` (`{npc, operator:'set', value}`: named NPC, Latitude-hosted https image URL); `npc-placement` (`{npc, operation: moveHere|moveAway}` or `{npc, operation:'moveTo', location, area}`); `music-track-set` (`{trackId}`) / `music-track-clear`; `win-game` / `lose-game` / `end-game` (optional `{endScope, othersOutcome}`); and storage writes `write-string` / `write-number` / `write-boolean` / `write-array` (`write-number` uses `add`/`subtract`/`multiply`/`divide`/`set`; `write-boolean` uses `set`/`toggle`; `write-array` uses `set`/`add`/`remove`). Full field docs for every effect are in [triggers-reference.md](triggers-reference.md).
+Scripts live ONLY in the top-level `script` field. The effect `type`s a script (or declarative effect) may use: `story` (`{instruction}`); `quest-init` / `quest-accept` / `quest-plan` (`{operator:'set', value}`); `quest-progress` / `quest-complete` (`{questId}`); `quest-objective-reveal` / `quest-objective-complete` (`{questId, objectiveId}`); `quest-next-step-set` (`{questId, text, source}`) / `quest-next-step-clear` (`{questId}`); `party-next-step-set` (`{text, source}`) / `party-next-step-clear`; `narrative-event-start` (`{eventId}`); `party-realm` / `party-region` / `party-location` / `party-area` (`{operator:'set', value}`); `location-hidden` (`{location, operator: set|toggle, value?}`); `location-move` (`{location, operator: set|add, x?, y?, region?}`); `location-image` (`{location, area?, operator:'set', value}`); `time-of-day` (`{operator:'set', value}`); `day` (`{operator: add|subtract|set, value}`); `player-resource` (`{resource, operator: add|subtract|multiply|divide|set, value}`); `player-traits` (`{operator: add|remove|set, value}`); `player-level` / `player-experience` (`{operator: add|subtract|set, value}`); `player-skill` (`{skill, operator: add|subtract|set, value}`); `player-attribute` (`{attribute, operator: add|subtract|set, value}`); `player-abilities` (`{operator: add|remove, value}`); `item-add` / `item-remove` (`{item, quantity?}`); `known-entity` (`{entity, operator: set|toggle, value}`); `npc-relationship` (`{npc, operator: add|subtract|multiply|divide|set, value}`); `npc-health` (`{npc, operator: add|subtract|multiply|divide|set, value}`); `npc-in-party` (`{npc, operator: set|toggle, value?}`); `npc-portrait` (`{npc, operator:'set', value}`: NPC id, Latitude-hosted https image URL or a key of the NPC's `portraits`); `npc-placement` (`{npc, operation: moveHere|moveAway}` or `{npc, operation:'moveTo', location, area}`); `music-track-set` (`{trackId}`) / `music-track-clear`; `win-game` / `lose-game` / `end-game` (optional `{endScope, othersOutcome}`); and storage writes `write-string` / `write-number` / `write-boolean` / `write-array` (`write-number` uses `add`/`subtract`/`multiply`/`divide`/`set`; `write-boolean` uses `set`/`toggle`; `write-array` uses `set`/`add`/`remove`). Full field docs for every effect are in [triggers-reference.md](triggers-reference.md); `describe TriggerDefinition` has the complete union.
 
 ### Quick firing rules
-- A trigger with **no conditions fires every turn**.
+- A trigger with **no conditions** passes every evaluation of its phase (once only, unless `recurring: true`).
 - Without `recurring: true`, a trigger fires **once** — but `skip = true` (before effects) lets a non-recurring trigger re-fire next turn, and a non-recurring trigger with no visible effect can still be silently consumed.
-- Per-character reads (`player-resource`, `player-level`) return `{ characterId: value }`; with an operator, the check matches if **any** character satisfies it (use `Object.values(...)[0]` for a single-PC world).
+- Per-character reads (`player-resource`, `player-level`) return `{ characterKey: value }`; with an operator, the check matches if **any** character satisfies it (use `Object.values(...)[0]` for a single-PC world).

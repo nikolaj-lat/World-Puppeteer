@@ -7,7 +7,7 @@ agent: npc-type-review
 
 # NPC Type Review
 
-Review and refine NPC type definitions in `tabs/npc-types.json`.
+Review and refine NPC types (the `NPCType` component). Read them with `find NPCType` and `get`; apply approved changes with `set`.
 
 ## Review Process
 
@@ -17,7 +17,7 @@ Work through NPC types systematically, one at a time:
 2. **Assess quality** - Identify strengths and gaps
 3. **Propose refinements** - Suggest specific improvements
 4. **Collaborate with user** - Discuss and iterate together
-5. **Update when approved** - Apply changes to the config
+5. **Update when approved** - Apply changes with `set`
 
 ## Key Review Questions
 

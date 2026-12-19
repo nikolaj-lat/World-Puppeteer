@@ -1,45 +1,53 @@
 # Story Starts Reference
 
-Complete documentation for `tabs/story-starts.json`.
+Complete documentation for the `StoryStart` component and the components that carry a story start's name, description and starting items. `describe StoryStart`, `describe Name`, `describe Description` and `describe StartingItems` give the exact field schemas.
 
-## Schema
+## Where Each Field Lives
 
-```typescript
-interface StoryStart {
-  name: string                      // ✅ Identifier, must match object key
-  description: string               // ✅ Player-facing selection text
-  storyStart: string                // ✅ Opening narrative for AI to expand
-  locations: string[]               // ✅ Valid location keys from locations.json
-  locationAreas: string[]           // ✅ Valid area keys, or [] for any area
-  startingQuests?: string[]         // ✅ Quest ids or unique quest names; hidden quests become 'available' at start
-  firstQuest?: string               // ✅ Freeform instruction for AI quest generation on turn 0
-  startingItems?: InventoryDefinition[]  // ✅ Additional starting items
-  startingPartyNPCs?: string[]      // ✅ NPC keys that join party at start
-  isDefault?: boolean               // ✅ Used when the host does not pick a start (otherwise the first entry)
-  questGenerationGuidance?: string  // ✅ Per-story-start quest generation guidance
-  allowPlayerInput?: boolean        // ❌ Deleted from every start except the built-in "Write Your Own", where it is forced on
-}
-```
+| Field | Component |
+|-------|-----------|
+| Name | `Name.name` |
+| Description | `Description.text` |
+| Starting items | `StartingItems.items` |
+
+All of them sit on the story start's own entity. `Name` and `Description` are required on a story start; `StartingItems` is optional.
+
+## StoryStart Fields
+
+| Field | | Notes |
+|-------|---|-------|
+| `Name.name` | ✅ | Display name |
+| `Description.text` | ✅ | Player-facing selection text |
+| `storyStart` | ✅ | Opening narrative for AI to expand |
+| `authoredOpening` | ✅ | A fixed opening scene used instead of the AI-written one (see Authored Opening) |
+| `locations` | ✅ | Location ids |
+| `locationAreas` | ✅ | Area ids, or `[]` for any area. With an authored opening, entry *i* is the area for `locations[i]` (see Location Selection) |
+| `startingQuests` | ✅ | Quest ids; quests not already accepted become `available` at start |
+| `firstQuest` | ✅ | Text describing the opening quest; on turn 0 the AI quest generator must create and offer it |
+| `storyVideoId` | ✅ | Saved video id, or `trailer` for the world's trailer; a skippable clip plays when the story starts |
+| `StartingItems.items` | ✅ | Additional starting items (see Starting Item) |
+| `startingPartyNPCs` | ✅ | NPC ids that join the party at start |
+| `isDefault` | ✅ | Used when the host does not pick a start (otherwise the first entry) |
+| `questGenerationGuidance` | ✅ | Per-story-start quest generation guidance |
+| `allowPlayerInput` | ❌ | Deleted from every start except the built-in "Write Your Own", where it is forced on |
 
 ### Legend
 
-- ✅ **Predefine-able**: Can be set in config, preserved via spread
-- ❌ **Always overwritten**: Set by initialization regardless of what exists in config
+- ✅ **Predefine-able**: authored; the engine keeps it
+- ❌ **Engine-managed**: leave it out
 
-`allowPlayerInput` is engine-controlled: only the built-in story start named exactly "Write Your Own" keeps it (forced on, with an empty `storyStart`). Do not set it on authored starts.
+`allowPlayerInput` is engine-controlled: only the built-in story start named exactly "Write Your Own" keeps it (forced on, with an empty `storyStart`).
 
 **Name uniqueness:** keep story start display names unique. Story starts can be referenced from elsewhere in the config (for example from a trait's `unlockedBy` or `excludedBy`) by id or by name; a name shared with another definition resolves to nothing, while an exact id always resolves.
 
-## InventoryDefinition Schema
+## Starting Item
 
-```typescript
-interface InventoryDefinition {
-  item: string         // Item key or name from items.json
-  quantity: number     // Whole number of items to grant
-}
-```
+| Field | Notes |
+|-------|-------|
+| `item` | ItemDefinition id |
+| `quantity` | Whole number of items to grant |
 
-Used by `startingItems` to specify additional inventory items. Entries resolve against the world's item definitions by key or by name. Quantities must be whole numbers; fractional or absurdly large quantities are silently dropped.
+Used by `StartingItems.items` to specify additional inventory items. Quantities must be whole numbers; fractional or absurdly large quantities are silently dropped.
 
 ## Initialization Lifecycle
 
@@ -50,16 +58,14 @@ When a game starts with a story start, fields are processed in this order:
 ```
 All world config quests -> registered ('hidden' unless the quest authors a starting status)
       |
-startingQuests quests -> hidden quests promoted to 'available'; already accepted quests keep their status
+startingQuests quests -> quests not already accepted become 'available'
       |
-firstQuest -> on turn 0, injects instruction into AI quest generation
+firstQuest -> on turn 0, the AI quest generator creates and offers the opening quest
 ```
 
 **Key difference:**
-- `startingQuests`: Array of quest ids or unique quest names from `tabs/quests.json` - promotes those quests from `'hidden'` to `'available'` at start; a quest already accepted (e.g. via its authored `status`) keeps its status
-- `firstQuest`: Freeform text instruction - forces AI to generate a quest matching this description on turn 0
-
-These are independent systems.
+- `startingQuests`: Quest ids - quests not already accepted become `'available'` at start
+- `firstQuest`: Text describing the opening quest; on turn 0 the AI quest generator must create and offer it. Freeform guidance for AI quest generation goes in `questGenerationGuidance`
 
 ### 2. Location Selection
 
@@ -69,7 +75,7 @@ locations array provided?
     |          |-- Filter locationAreas to those in chosen location
     |              |-- Pick random area from filtered list
     |-- No -> Pick random region
-               |-- Pick random location in region
+               |-- Pick random non-hidden location in region
                    |-- Pick random area in location
 ```
 
@@ -79,54 +85,79 @@ locations array provided?
 - One area is randomly selected from valid candidates
 - `locationAreas` cannot have more entries than `locations`
 
+**With an authored opening:** one of the existing `locations` is picked at random, and `locationAreas` pairs with it by position: entry *i* is the starting area for `locations[i]`, and a blank or missing entry means any area of that location.
+
+**Hidden starting locations:** when every listed location is hidden, the party still starts at one of them. The party's current location is always visible while the party is there; once the party leaves, it is hidden again unless something reveals it.
+
 **Default start:** when the host does not pick a story start, the entry with `isDefault: true` is used; if none is flagged, the first entry is used.
 
 ### 3. Party NPC Setup
 
-For each NPC key in `startingPartyNPCs`:
-1. Find NPC by name in game state
+For each NPC id in `startingPartyNPCs`:
+1. Find the NPC in game state
 2. Move NPC to starting location/area
-3. Add to `partyState.partyMembers`
-4. Set `npc.known = true` (appears in journal)
-
-NPCs that don't exist in the config are silently skipped.
+3. Add to the party
+4. Mark the NPC known (appears in journal)
 
 ### 4. Starting Items
 
 Items are added in priority order (all sources combined):
-1. `itemSettings.startingItems` - Global starting items
-2. Trait `startingItems` - From selected traits (deduplicated)
-3. Story start `startingItems` - Story-specific items
-4. Skill `startingItems` - From learned skills
+1. `ItemSettings.startingItems` (world setting) - Global starting items
+2. Trait starting items - From selected traits (deduplicated)
+3. Story start starting items - Story-specific items
+4. Skill starting items - From learned skills
+
+Each source's starting items are its `startingItems` field where its type component has one, otherwise its `StartingItems.items`.
 
 All items are automatically equipped if valid slots are available. Late-joining players receive starting items too, in the same order.
 
 ### 5. Party State
 
-After processing, `partyState` is initialized:
-```typescript
-partyState.currentLocation = location.name
-partyState.currentLocationArea = area
-partyState.currentRegion = location.region
-partyState.currentRealm = region.realm
-partyState.currentCoordinates = [location.x, location.y]
-partyState.day = 1              // Always 1
-partyState.timeOfDay = ''       // Always empty
-partyState.musicMood = 'peaceful'     // Always peaceful
-```
+After processing, the party starts at the chosen location and area, in that location's region and realm, at the location's map coordinates. The clock and mood start as:
+
+| Value | Without authored opening | With authored opening |
+|-------|--------------------------|-----------------------|
+| Day | 1 | `authoredOpening.day` if set, else 1 |
+| Time of day | Empty until the clock first advances; the AI reads an empty clock as morning | `authoredOpening.timeOfDay` if set |
+| Music mood | Peaceful | Peaceful; the opening scene plays the authored `musicTrack` and `soundAmbience`, and silence for whichever is omitted |
 
 ### 6. Initial Narrative
 
-The `generateInitialStart` AI task uses:
+Without an authored opening, the AI writes the opening scene from:
 - `storyStart.storyStart` text as the base narrative
 - Starting party NPCs included in context
 - Current location and area details
 - Player character backgrounds
 - Narrator style configuration
 
+With a usable authored opening, its text is shown as the opening scene instead (see Authored Opening).
+
+## Authored Opening
+
+`authoredOpening` replaces the AI-written opening scene with fixed text and an authored scene setup. It applies to authored story starts only; the player-written "Write Your Own" start always generates its opening.
+
+| Field | | Notes |
+|-------|---|-------|
+| `text` | ✅ | The opening scene, shown to players word for word as written, with any voice tags left as plain text |
+| `sceneNPCs` | ✅ | NPC ids placed in the opening scene at the starting location and area, and marked known to the party. Separate from `startingPartyNPCs` (scene NPCs are present, not party members) |
+| `locationOpenings` | ✅ | Per-location text overrides: entries of `location` (a Location id from `locations`) and `text`. When the party starts at that location, its entry's text is used instead of `text`. One entry per location |
+| `day` | ✅ | Starting day, a positive whole number |
+| `timeOfDay` | ✅ | Starting time of day: `dawn`, `morning`, `noon`, `afternoon`, `evening`, `night` or `midnight` |
+| `musicTrack` | ✅ | Key of a track in `GameplayMusicSettings.tracks` to play in the opening scene. Omitted or unknown: no music |
+| `soundAmbience` | ✅ | An ambient sound from the platform's sound library to play in the opening scene. Omitted: no ambience |
+| `fallback` | ⚠️ | What happens when the authored opening can't be used. `generate` (the default): the AI writes the opening as if no authored opening existed, and players see a notice. `error`: game creation fails instead |
+
+**Text resolution:** the starting location's `locationOpenings` entry wins; a blank entry falls back to `text`; when both are blank, the opening is generated.
+
+**When an authored opening can't be used** (and `fallback` applies):
+- A scene NPC is missing or dead
+- The starting location has no region, or the location has no authored areas
+- A complex location uses a basic detail type
+- A listed starting area isn't part of its location
+
 ## questGenerationGuidance
 
-Optional per-story-start guidance for the quest generation AI. Layers on top of the world-level `storySettings.questGenerationGuidance`:
+Optional per-story-start guidance for the quest generation AI. Layers on top of the world-level `questGenerationGuidance` in the `StorySettings` world setting:
 
 - If both are set, world-level guidance is included as compatible context, and the story-start guidance steers quest and arc generation for this campaign.
 - If only the story-start guidance is set, only that is used.
@@ -138,9 +169,13 @@ Use this when one story-start has a distinctly different tone, scope, or quest c
 
 | Field | References |
 |-------|------------|
-| `locations` | `tabs/locations.json` (keys, not names) |
-| `locationAreas` | `areas` object within referenced locations |
-| `startingQuests` | `tabs/quests.json` (quest ids, or unique quest names) |
-| `firstQuest` | Freeform text (no reference) |
-| `startingItems[].item` | `tabs/items.json` (item keys or names) |
-| `startingPartyNPCs` | `tabs/npcs.json` (keys, not names) |
+| `locations` | Location ids (`find` Location) |
+| `locationAreas` | Area ids whose `Area.parentLocation` is one of `locations` |
+| `startingQuests` | Quest ids (`find` Quest) |
+| `firstQuest` | none (prose) |
+| `StartingItems.items[].item` | ItemDefinition ids (`find` ItemDefinition) |
+| `startingPartyNPCs` | NPC ids (`find` NPC) |
+| `authoredOpening.sceneNPCs` | NPC ids (`find` NPC) |
+| `authoredOpening.locationOpenings[].location` | Location ids listed in `locations` |
+| `authoredOpening.musicTrack` | A key of `GameplayMusicSettings.tracks` (world setting) |
+| (referenced by) `story-start` trigger condition | StoryStart id |

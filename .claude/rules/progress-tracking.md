@@ -1,11 +1,6 @@
----
-paths:
-  - "tabs/**"
----
-
 # Progress Tracking
 
-The project checklist lives at `stuff/checklist.md`. It is auto-created on session start.
+Each world's checklist lives at `.claude/worlds/<slug>/checklist.md`. It is auto-created on session start.
 
 ## Structure
 
@@ -29,7 +24,7 @@ The project checklist lives at `stuff/checklist.md`. It is auto-created on sessi
 
 ## Terminology
 
-A **section** corresponds to a `tabs/*.json` file. Each section has a `###` header matching the tab name, with `- [ ]` tasks beneath it. Example:
+A **section** corresponds to a content agent. Each section has a `###` header matching the agent name, with `- [ ]` tasks beneath it. Example:
 
 ```markdown
 ### NPCs
@@ -37,7 +32,7 @@ A **section** corresponds to a `tabs/*.json` file. Each section has a `###` head
 - [ ] Assign locations
 ```
 
-This section tracks work on `tabs/npcs.json`. When all its tasks are done, it becomes `- [x] NPCs` under Done.
+This section tracks work on the world's NPCs. When all its tasks are done, it becomes `- [x] NPCs` under Done.
 
 ## Rules
 

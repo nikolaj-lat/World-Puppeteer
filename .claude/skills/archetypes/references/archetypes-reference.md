@@ -1,20 +1,17 @@
 # Archetypes Reference
 
-Complete documentation for archetypes configuration in `tabs/archetypes.json`.
+Each is its own world setting on the entity `world` (`get world`, `set world`). The first five hold `value`: a record of entries keyed by entry name; `RandomNames` holds `male` and `female` lists. `describe <Component>` gives the schema. The defaults below are written as `[entry name]:` followed by the entry text.
 
-## Schema
+| Component | Holds |
+|-----------|-------|
+| `AuthorSeeds` | Writing styles (19 defaults) |
+| `CharacterArchetypes` | Personality types (22 defaults) |
+| `LocationArchetypes` | Location types (11 defaults) |
+| `RegionArchetypes` | Region types (23 defaults) |
+| `EncounterElements` | Scenario elements (21 categories) |
+| `RandomNames` | Name pools: `male` and `female` lists |
 
-```typescript
-interface Archetypes {
-  authorSeeds: Record<string, string>           // Writing styles (19 defaults)
-  characterArchetypes: Record<string, string>   // Personality types (22 defaults)
-  locationArchetypes: Record<string, string>    // Location types (11 defaults)
-  regionArchetypes: Record<string, string>      // Region types (23 defaults)
-  encounterElements: Record<string, string>     // Scenario elements (21 categories)
-}
-```
-
-## Author Seeds (19 defaults)
+## AuthorSeeds (19 defaults)
 
 Writing style prompts that guide NPC characterization. Used during NPC Details generation for strong/elite/boss/mythic tier NPCs only.
 
@@ -157,7 +154,7 @@ You build characters who mix personal and professional ethics
 You reveal character through their skilled approach to conflict
 ```
 
-## Character Archetypes (22 defaults)
+## CharacterArchetypes (22 defaults)
 
 Personality templates with Drives, Traits, Morality, and Relationships sections. Used during NPC Details generation for strong/elite/boss/mythic tier NPCs.
 
@@ -495,7 +492,7 @@ Relationships:
 - makes excuses
 ```
 
-## Location Archetypes (11 defaults)
+## LocationArchetypes (11 defaults)
 
 Templates with Atmosphere, Tensions, Patterns, and Secrets sections. Used during Location Details generation.
 
@@ -701,7 +698,7 @@ Secrets:
 - material sources
 ```
 
-## Region Archetypes (23 defaults)
+## RegionArchetypes (23 defaults)
 
 Large-scale templates with Geography, Dynamics, History, and Atmosphere sections. Used during Region Details generation.
 
@@ -1192,7 +1189,7 @@ Atmosphere:
 - forced choices
 ```
 
-## Encounter Elements (21 defaults)
+## EncounterElements (21 defaults)
 
 Building blocks for encounter generation. Each category is a bulleted list of options.
 
@@ -1360,15 +1357,15 @@ Natural & Environmental:
 2. Helps create consistent regional themes
 
 ### Encounter Generation
-1. AI draws from encounterElements categories
+1. AI draws from EncounterElements categories
 2. Uses bulleted lists within categories as inspiration
 
 ## Cross-References
 
-| Field | Used By |
+| Component | Used By |
 |-------|---------|
-| `characterArchetypes` | `generateNPCDetails` for strong/elite/boss/mythic tier |
-| `authorSeeds` | `generateNPCDetails` for strong/elite/boss/mythic tier |
-| `locationArchetypes` | `generateLocationDetails` |
-| `regionArchetypes` | `generateRegionDetails` |
-| `encounterElements` | `generateEncounters` |
+| `CharacterArchetypes` | `generateNPCDetails` for strong/elite/boss/mythic tier |
+| `AuthorSeeds` | `generateNPCDetails` for strong/elite/boss/mythic tier |
+| `LocationArchetypes` | `generateLocationDetails` |
+| `RegionArchetypes` | `generateRegionDetails` |
+| `EncounterElements` | `generateEncounters` |

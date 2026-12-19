@@ -1,110 +1,85 @@
 # Items Reference
 
-Complete documentation for `tabs/items.json`.
+Complete documentation for the `ItemDefinition` component. `describe ItemDefinition` gives the exact field schema.
 
-## ItemDefinition Schema
+## ItemDefinition Fields
 
-```typescript
-interface ItemDefinition {
-  name: string                                 // ✅ Item name, must match object key
-  category: string                             // ✅ Must be in itemSettings.itemCategories
-  description: string                          // ✅ Flavor text describing the item
-  bonuses: ItemBonus[]                         // ✅ Stat bonuses, can be empty []
-  slot?: string                                // ✅ Equipment slot from itemSettings.itemSlots
-  mediaContent?: string                        // ✅ Text content for readable items (books, scrolls)
-  imageUrl?: string                            // ✅ URL for the item's image
-  imageFocusX?: number                         // ✅ Horizontal crop focus for the image
-  imageFocusY?: number                         // ✅ Vertical crop focus for the image
-  imageZoom?: number                           // ✅ Zoom level for the image crop
-}
-```
+| Field | | Notes |
+|-------|---|-------|
+| `name` | ✅ | Item name. Names may repeat; references use the entity id |
+| `category` | ✅ | Must be in `ItemSettings.itemCategories` |
+| `description` | ✅ | Flavor text describing the item |
+| `bonuses` | ✅ | Stat bonuses, can be empty `[]` |
+| `slot` | ✅ | Equipment slot from `ItemSettings.itemSlots` |
+| `mediaContent` | ✅ | Text content for readable items (books, scrolls) |
+| `needsMediaGeneration` | ✅ | Marks a readable item whose text the engine writes during play. When a player carries a copy without `mediaContent`, the engine writes the text in the background from the item's name and description, the world background and relevant lore, then clears the flag on that copy |
+| `tier` | ✅ | Id of a tier in `ItemSettings.tiers`. The tier's display name and color show with the item, and the AI receives the tier and value as facts about it. A tier id the world doesn't define leaves the item unclassified until that tier exists again. Currency items carry no tier |
+| `estimatedValue` | ✅ | Value of one item in the world's currency, a whole number inside its tier's `valueRange`. Currency items carry no value |
+| `imageUrl` | ✅ | URL for the item's image |
+| `imageFocusX` | ✅ | Horizontal crop focus for the image |
+| `imageFocusY` | ✅ | Vertical crop focus for the image |
+| `imageZoom` | ✅ | Zoom level for the image crop |
 
 ### Legend
 
 - ✅ **Predefine-able**: Can be set in config
-
-## ItemInstance Schema (Runtime)
-
-When items are added to inventory, they become ItemInstance:
-
-```typescript
-interface ItemInstance {
-  // === FROM DEFINITION ===
-  name: string                    // ✅ From ItemDefinition.name
-  category: string                // ⚠️ From ItemDefinition.category or 'other'
-  description: string             // ⚠️ From ItemDefinition.description or ''
-  bonuses: ItemBonus[]            // ⚠️ From ItemDefinition.bonuses or []
-  slot?: string                   // ✅ From ItemDefinition.slot
-  mediaContent?: string           // ✅ From ItemDefinition.mediaContent
-  imageUrl?: string               // ✅ From ItemDefinition.imageUrl
-  imageFocusX?: number            // ✅ From ItemDefinition.imageFocusX
-  imageFocusY?: number            // ✅ From ItemDefinition.imageFocusY
-  imageZoom?: number              // ✅ From ItemDefinition.imageZoom
-
-  // === GENERATED AT CREATION ===
-  uuid: string                    // ❌ Always generated (getHeroesUuid())
-  quantity: number                // ❌ Always 1 initially, then modified
-
-  // === CALCULATED ===
-  equippedSlot?: string           // ⚠️ Set when equipped
-}
-```
-
-### Legend
-
-- ✅ **Predefine-able**: Can be set in config, copied to instance
 - ⚠️ **Calculated default**: Has fallback logic if not predefined
-- ❌ **Always overwritten**: Set by initialization regardless of what exists in config
 
-Note: Items do NOT use the spread pattern. Fields are explicitly copied from definition to instance.
+Authored `tier` and `estimatedValue` are kept as written. When an authored definition leaves `description`, `tier` or `estimatedValue` empty and the story hands the item out, the AI's generated facts fill the gaps.
 
-## ItemBonus Schema
+## Inventory Instances (Runtime)
 
-```typescript
-interface ItemBonus {
-  type: 'resource' | 'stat' | 'attribute' | 'skill'  // Bonus category
-  variable: string                                    // Target stat/attribute/skill/resource name
-  value: number                                       // Modifier amount
-}
-```
+When an item is added to inventory, the engine creates an instance and explicitly copies `name`, `slot`, `mediaContent`, `needsMediaGeneration`, `tier`, `estimatedValue`, a copy of `bonuses`, and the image fields from the definition (no spread). `category` falls back to `'other'`, `description` to `''`, and `bonuses` to `[]`. The instance remembers the definition it came from. The instance's id and `quantity` (1 initially) are always engine-generated, and its equipped slot is set when equipped.
+
+## ItemBonus Fields
+
+| Field | | Notes |
+|-------|---|-------|
+| `type` | ✅ | `resource` \| `stat` \| `attribute` \| `skill` |
+| `variable` | ✅ | The target: a Resource id, a Skill id, an attribute name, or a stat (see below) |
+| `value` | ✅ | Modifier amount |
+| `pickCount` | ⚠️ | How many bonus picks this entry represents (defaults to 1). The engine combines picks with the same type and target into one entry, summing `value` and counting the picks here; per-pick magnitude is `value / pickCount`. Tier pick maximums count picks, not entries |
 
 Bonuses are applied when item is **equipped**, removed when unequipped.
 
 | Type | Variable | Effect |
 |------|----------|--------|
-| `attribute` | attribute name | Adds to attribute value |
-| `skill` | skill name | Adds to skill level |
-| `resource` | resource name | Adds to resource max |
+| `attribute` | attribute name from `AttributeSettings.attributeNames` | Adds to attribute value (and to any resource the attribute feeds through `attributeStatModifiers`) |
+| `skill` | Skill id | Adds to skill level |
+| `resource` | Resource id | Adds to resource max |
 | `stat` | `damage` | Adds to outgoing damage (each point = +10% damage) |
 | `stat` | `armor` | Reduces incoming damage by `armor / 1000` (each point = 0.1% reduction), capped at 90%. 900 armor reaches the cap. |
 
-Only `damage` and `armor` are valid `stat` variables. Resource, attribute, and skill variables must reference names defined in settings.
+Only `damage` and `armor` are valid `stat` variables. Skill and resource targets are record ids, the same ids triggers and traits use; the AI sees their display names. A bonus applies only to a character who has the target (a skill bonus needs the character to have that skill).
 
 ## AI-Generated Items
 
 When the AI generates items (loot, rewards, shop inventory), it uses explicit add/remove/equip/unequip operations. The AI determines item bonuses based on narrative context, enemy difficulty, and progression.
 
-**Key difference**: Predefined items are fully authored — their bonuses are exactly as specified. AI-generated items are constrained by the AI's judgment of what fits the current situation.
+**Key difference**: Predefined items are fully authored — their bonuses, tier and value are exactly as specified. AI-generated items follow the world's item tiers (see `ItemSettings.tiers` in the settings reference):
 
-Narrator-created items must use a slot defined in `itemSettings.itemSlots` for their category; an item naming an unknown slot for that category is rejected. Define every slot the world should be able to hand out, or rely on a catch-all slot (see Slot matching rules).
+- With tier generation on, each new item gets a tier from those that allow generation and a value, clamped into that tier's `valueRange`.
+- A new equippable item keeps only the bonuses that fit its tier's `bonusPolicy`: at most `initialMaximumPicks` picks, and only the `allowedBonuses` targets and per-pick ranges when that list is set. Non-equippable items get no bonuses.
+- On tiers with `refinedMaximumPicks`, an owned equippable item can gain one more bonus pick at a time through play, up to that total, with at most two picks per bonus type.
+- With tier generation off, the AI keeps generating items without assigning tiers or values.
+
+Narrator-created items must use a slot defined in `ItemSettings.itemSlots` for their category; an item naming an unknown slot for that category is rejected. Define every slot the world should be able to hand out, or rely on a catch-all slot (see Slot matching rules).
 
 ## Item Images
 
 Authored item images are retained through item creation and carried onto spawned inventory items, along with the `imageFocusX` / `imageFocusY` / `imageZoom` crop settings.
 
-When an item has no authored image, the engine can generate one from the item's name, category, slot, and description, plus the world's item image-prompt instructions.
+When an item has no authored image, the engine can generate one from the item's name, category, slot, and description, plus the world's item image-prompt instructions. `ItemSettings.imageGenerationEnabled` sets whether it does; a player's own item-image preference takes precedence.
 
 ## Equipment Slots
 
-Slots are defined in `itemSettings.itemSlots`:
+Slots are defined in `ItemSettings.itemSlots` (world setting):
 
-```typescript
-interface ItemSlot {
-  slot: string       // Slot identifier
-  category: string   // Item category that can equip here
-  quantity: number   // How many items can equip to this slot
-}
-```
+| Field | Notes |
+|-------|-------|
+| `slot` | Slot identifier |
+| `category` | Item category that can equip here |
+| `quantity` | How many items can equip to this slot |
 
 When equipping:
 1. Check if slot is valid for item's `slot` and `category`
@@ -118,11 +93,11 @@ When equipping:
 
 ## Currency Stacking
 
-Items matching `itemSettings.currencyName` stack based on name and category only, ignoring bonuses. Non-currency items must match all properties to stack.
+Items named `ItemSettings.currencyName` stack by name alone. Other items stack only when they come from the same definition and match all properties.
 
 ## Starting Items
 
-All characters receive `itemSettings.startingItems` plus:
+All characters receive `ItemSettings.startingItems` plus:
 - Items from selected traits
 - Items from story start
 - Items from learned skills
@@ -133,8 +108,12 @@ All are automatically equipped if possible.
 
 | Field | References |
 |-------|------------|
-| `category` | `itemSettings.itemCategories` in `tabs/settings.json` |
-| `slot` | `itemSettings.itemSlots` in `tabs/settings.json` |
-| `bonuses.variable` (attribute) | `attributeSettings.attributeNames` in `tabs/settings.json` |
-| `bonuses.variable` (skill) | `tabs/skills.json` keys |
-| `bonuses.variable` (resource) | `resourceSettings.resources` in `tabs/settings.json` |
+| `category` | `ItemSettings.itemCategories` (world setting, `get world`) |
+| `slot` | `ItemSettings.itemSlots` (world setting) |
+| `bonuses.variable` (attribute) | `AttributeSettings.attributeNames` (world setting) |
+| `bonuses.variable` (skill) | Skill id (`find` Skill) |
+| `bonuses.variable` (resource) | Resource id (`find` Resource) |
+| `tier` | A key of `ItemSettings.tiers` (world setting) |
+| `estimatedValue` | The tier's `valueRange`, in `ItemSettings.currencyName` |
+| (referenced by) StoryStart, Trait, `ItemSettings` `startingItems[].item`, and `StartingItems.items[].item` on story starts, traits and skills | ItemDefinition id |
+| (referenced by) `item-add` / `item-remove` effects, `player-item` conditions | ItemDefinition id |

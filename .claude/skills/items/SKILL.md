@@ -7,14 +7,14 @@ agent: items
 
 # Items
 
-Edit `tabs/items.json`.
+An item is an entity with the `ItemDefinition` component. Work through the World Puppeteer tools (`find`, `get`, `create`, `set`); `describe ItemDefinition` gives the field schema. World item settings (categories, slots, currency) live in the `ItemSettings` world setting (`get world`).
 
 ## Required Fields
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Must match object key exactly |
-| `category` | Must be in itemSettings.itemCategories (armor, consumable, etc.) |
+| `name` | Display name. Names may repeat; keep them distinct (currency stacking matches by name) |
+| `category` | Must be in `ItemSettings.itemCategories` (armor, consumable, etc.) |
 | `description` | Brief flavor text describing the item's appearance and nature |
 | `bonuses` | Array of bonuses - use `[]` if item is not equipable |
 
@@ -24,13 +24,16 @@ Edit `tabs/items.json`.
 |-------|-----------------|
 | `slot` | Required for equippable items |
 | `mediaContent` | Required for readable items - the text content to display |
+| `needsMediaGeneration` | `true` only on a readable item whose text the AI should write during play; omit when `mediaContent` is authored |
+| `tier` | Every non-currency item: a key of `ItemSettings.tiers` matching the item's rarity and power |
+| `estimatedValue` | With `tier`: per-item value in world currency, inside that tier's `valueRange` |
 | `imageUrl` | Optional URL for the item's image |
 | `imageFocusX`, `imageFocusY`, `imageZoom` | Optional crop/focus adjustments for the item's image |
 
 ## Never Include
 
-Omit these fields (calculated at runtime):
-- `uuid`, `quantity`, `equippedSlot`
+- `pickCount` on bonuses (the engine counts combined picks itself; each authored entry is one pick)
+- `tier` or `estimatedValue` on currency
 
 ## Item Types
 
@@ -40,13 +43,13 @@ Omit these fields (calculated at runtime):
 
 ### Currency
 - `category: "Currency"`, no slot
-- Must match `itemSettings.currencyName` for stacking
+- Must match `ItemSettings.currencyName` for stacking
 - Always `bonuses: []`
 
 ### Readable
 - `category: "Readable"`, no slot
-- Add `"Readable"` to `itemSettings.itemCategories` in `tabs/settings.json`; like every category, it must be listed there
-- Include `mediaContent` with the text to display
+- Add `"Readable"` to `ItemSettings.itemCategories`; like every category, it must be listed there
+- Include `mediaContent` with the text to display, or `needsMediaGeneration: true` to have the AI write it once a player carries the item
 - Always `bonuses: []`
 
 ## bonuses Format
@@ -54,39 +57,15 @@ Omit these fields (calculated at runtime):
 Array of stat modifications applied when item is equipped.
 
 ```typescript
-{ type: "stat", variable: "damage", value: 5 }     // +50% damage
-{ type: "stat", variable: "armor", value: 100 }    // 10% incoming damage reduction
-{ type: "attribute", variable: "strength", value: 2 }  // +2 to attribute
-{ type: "skill", variable: "stealth", value: 1 }   // +1 to skill
-{ type: "resource", variable: "health", value: 10 }  // +10 max health
+{ type: "stat", variable: "damage" | "armor", value: [number] }   // damage: each point +10% outgoing damage; armor: each point 0.1% less incoming damage
+{ type: "attribute", variable: "[attribute name]", value: [number] }  // A name from AttributeSettings.attributeNames
+{ type: "skill", variable: "[Skill id]", value: [number] }        // Adds to skill level
+{ type: "resource", variable: "[Resource id]", value: [number] }  // Adds to resource max
 ```
 
-Format: `{ type: "stat" | "attribute" | "skill" | "resource", variable: string, value: number }`
-
-For `type: "stat"`, only `damage` and `armor` are valid `variable` values. Armor reduces incoming damage by `value / 1000` (capped at 90%).
-
-## Schema
-
-```typescript
-interface ItemDefinition {
-  name: string
-  category: string
-  description: string
-  bonuses: ItemBonus[]
-  slot?: string
-  mediaContent?: string
-  imageUrl?: string
-  imageFocusX?: number
-  imageFocusY?: number
-  imageZoom?: number
-}
-
-interface ItemBonus {
-  type: 'resource' | 'stat' | 'attribute' | 'skill'
-  variable: string
-  value: number
-}
-```
+- Skill and resource targets are ids (`find Skill`, `find Resource`), never names; attributes go by name
+- For `type: "stat"`, only `damage` and `armor` are valid. Armor reduction caps at 90%
+- Keep bonuses within the item's tier `bonusPolicy` (pick maximum, allowed targets) so authored gear matches what the AI hands out
 
 ## Reference
 
