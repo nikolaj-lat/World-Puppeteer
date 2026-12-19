@@ -6,7 +6,7 @@ Complete documentation for the `TriggerDefinition` and `QuestTrigger` components
 
 | Field | | Description |
 |-------|---|-------------|
-| `name` | ✅ | Display name. Names may repeat; keep them distinct, since logs go by name |
+| `name` / `Name.name` | ✅ | Display name, on the trigger itself or in the `Name` component on the same entity; `describe TriggerDefinition` shows which. Names may repeat; keep them distinct, since logs go by name |
 | `conditions` | ✅ | All must pass for the trigger to fire |
 | `effects` | ✅ | Applied when all conditions pass |
 | `recurring` | ✅ | If true, can fire every turn; if false/omitted, fires once |

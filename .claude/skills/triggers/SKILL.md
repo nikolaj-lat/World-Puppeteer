@@ -7,13 +7,13 @@ agent: triggers
 
 # Triggers
 
-Triggers are `TriggerDefinition` entities, created and edited with the World Puppeteer tools (`find`, `get`, `create`, `set`). `describe TriggerDefinition` gives the full field schema, including every condition and effect type. `QuestTrigger` holds quest-owned triggers; author new triggers as `TriggerDefinition`.
+Triggers are `TriggerDefinition` entities, created and edited with the World Puppeteer tools (`find`, `get`, `create`, `set`). `describe TriggerDefinition` gives the full field schema, including every condition and effect type. `QuestTrigger` holds quest-owned triggers; author new triggers as `TriggerDefinition`. A trigger's name sits either on the trigger itself (`name`) or in the `Name` component (`name`) on the same entity: `describe TriggerDefinition` shows which, and if it lacks `name`, the name goes in `Name`, in the same `create`.
 
 ## Required Fields
 
 | Field | Requirement |
 |-------|-------------|
-| `name` | Display name. Names may repeat; keep them distinct, since logs go by name |
+| `name` / `Name.name` | Display name. Names may repeat; keep them distinct, since logs go by name |
 | `conditions` | Array of condition objects (see format below) |
 | `effects` | Array of effect objects (see format below) |
 

@@ -300,7 +300,7 @@ There's no separate `script`-specific size limit. Keep scripts short; put shared
 
 ## Full Trigger Examples
 
-These are complete `TriggerDefinition` field sets, as passed to `create`. Use them as starting points; every reference is an entity id.
+These are complete `TriggerDefinition` field sets, as passed to `create`; where `TriggerDefinition` has no `name` field, the name goes in the `Name` component instead. Use them as starting points; every reference is an entity id.
 
 ### Skip effects conditionally (gate on a resource value)
 

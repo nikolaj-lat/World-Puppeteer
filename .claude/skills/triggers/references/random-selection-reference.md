@@ -32,7 +32,7 @@ The `locationAreas` array defines the random pool. Game picks one randomly on st
 
 ### 3. Area Tracker Triggers
 
-One `TriggerDefinition` per possible area, setting a boolean flag:
+One `TriggerDefinition` per possible area, setting a boolean flag (where `TriggerDefinition` has no `name` field, the name goes in the `Name` component):
 
 ```json
 {
