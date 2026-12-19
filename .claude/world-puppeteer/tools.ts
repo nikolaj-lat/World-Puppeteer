@@ -464,12 +464,16 @@ const tools: Record<string, Tool> = {
         slug: { type: 'string', pattern: '^[a-z0-9-]+$' },
         env: { enum: ENVS },
         title: { type: 'string', description: 'With create: also create a world on Voyage under this title and link to it.' },
+        mod: {
+          type: 'boolean',
+          description: "With create and title: make it a mod instead of a world, starting from Voyage's blank template."
+        },
         link: { type: 'string', description: 'With link: a Voyage world link or shortId.' },
         relink: { type: 'boolean' }
       },
       required: ['action']
     },
-    run: async ({ action, slug, env, title, link, relink }) => {
+    run: async ({ action, slug, env, title, mod, link, relink }) => {
       if (action === 'list') return { active: activeSlug(), worlds: worldSlugs().map((s) => ({ slug: s, ...settings(s) })) }
       if (action === 'link') {
         const w = current()
@@ -489,20 +493,24 @@ const tools: Record<string, Tool> = {
       if (action === 'create' && !/^[a-z0-9-]+$/.test(slug ?? ''))
         throw new Error('A world name takes lowercase letters, digits and dashes only.')
       if (action === 'create' && worldSlugs().includes(slug)) throw new Error(`${slug} already exists.`)
+      if (action === 'create' && mod && !title) throw new Error('A mod is made on Voyage: give it a title.')
       const w = reopen(slug, action === 'create' ? (env ?? 'production') : undefined)
       setActive(slug)
       if (action === 'create') {
         change(w, 'create', 'new world', writesOf(w, minimal(w)))
         if (title) {
-          const { json } = await api(w.env, 'POST', '/worlds', { body: { world: { title } } })
-          saveSettings(slug, { shortId: json?.data?.world?.shortId ?? json?.data?.shortId })
+          const { json } = await api(w.env, 'POST', '/worlds', { body: { world: { title, ...(mod && { isMod: true }) } } })
+          const made = json?.data?.world ?? json?.data
+          saveSettings(slug, { shortId: made?.shortId, mod: (made?.isMod ?? mod) || undefined })
         }
-        renderAll(w)
+        if (settings(slug).mod) await pull(w)
+        else renderAll(w)
       }
       return {
         active: slug,
         env: w.env,
         linked: settings(slug).shortId,
+        ...(settings(slug).mod && { mod: true }),
         dropped: w.dropped,
         leftOut: w.leftOut.splice(0)
       }

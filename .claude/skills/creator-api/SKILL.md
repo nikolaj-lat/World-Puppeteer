@@ -12,6 +12,7 @@ The World Puppeteer tools talk to Voyage's Creator API for the active world, in 
 | Task | Tool |
 |------|------|
 | New world, also on Voyage | `world` action `create` with `slug` and `title` |
+| New mod on Voyage | `world` action `create` with `slug`, `title` and `mod: true`; it starts as Voyage's blank template |
 | Link the active world to an existing Voyage world | `world` action `link` with `link` (world link or shortId); moves nothing |
 | Bring Voyage's changes in | `pull` |
 | Push report (changes, discards, validation; writes nothing) | `push` |
@@ -25,7 +26,7 @@ The World Puppeteer tools talk to Voyage's Creator API for the active world, in 
 
 ## Rules
 
-- **A new world starts minimal**: only the settings the world format requires, at their emptiest. The settings agent fills them before the first push; Voyage's validator says what's still missing.
+- **A new world starts minimal**: only the settings the world format requires, at their emptiest. The settings agent fills them before the first push; Voyage's validator says what's still missing. A new mod instead starts as Voyage's blank template, already synced, so it changes nothing until content is added.
 - **Linking moves nothing.** After linking, the first sync decides the direction: for an existing Voyage world, `pull` (the world here takes Voyage's copy); for a world built here, `push` (Voyage's copy is replaced). When both sides already have content, the first pull or push says exactly what it replaces and waits for the creator's approval.
 - **After the first sync, pull and push merge.** Each side's changes since the last sync are kept, so the creator can edit in Voyage Studio and here at once. A field changed on both sides is a conflict: pull takes Voyage's version (this world's stays in history) and lists it; push keeps this world's version and lists Voyage's under discards.
 - **Pushing is a ceremony.** Call `push` bare, relay its report (every change, every discard, the Studio changes it keeps), and only after the creator's explicit go-ahead call it again with the plan. A new plan means a new report; never reuse an old one.

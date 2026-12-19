@@ -39,6 +39,7 @@ TypeScript files carry no comments. Anything in the code that looks wrong but is
 
 ## tools.ts
 
+- **`world` create, mod:** a new mod is pulled straight after Voyage makes it, so it starts as Voyage's blank template instead of `minimal`. A mod is its difference from that template, so pushing `minimal` would empty the template's settings in every world that adds the mod.
 - **`reopen`, no close:** switching worlds or environments leaves the old connection open, because a call still running (a push waiting on Voyage) holds it and writes through it once Voyage answers.
 - **`pull`, first pull:** a new world is compared with `minimal` ignoring nulls, since the database drops null fields (an open success band's `minScore: null`), so a fresh world never reads as having content of its own.
 - **`jsonSchema`:** text lengths stay out of the tool schemas on purpose, because a visible limit anchors the writing. The database still enforces them.
