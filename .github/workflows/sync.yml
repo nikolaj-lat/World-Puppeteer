@@ -1,0 +1,26 @@
+name: sync
+
+on:
+  push:
+    branches: [main]
+
+concurrency: sync
+
+jobs:
+  sync:
+    if: github.repository_owner == 'nikolaj-lat'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      BRANCH: ${{ github.repository == 'nikolaj-lat/World-Puppeteer' && 'extras' || 'private' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git merge -q -m 'merge main' "$GITHUB_SHA"
+          git push -q origin "HEAD:$BRANCH"
