@@ -57,7 +57,7 @@ export interface Description {
     WorldLore: 4000
     NPCType: 8000
     GameMode: 500
-    Ability: Only<'alpha', 2000>
+    Ability: Only<'beta' | 'alpha', 2000>
   }>
 }
 
@@ -98,7 +98,7 @@ export interface StoryStart extends Requires<'Description' | 'Name'>, Count<{}, 
       fallback?: 'generate' | 'error'
     }
   >
-  storyVideoId?: Only<'alpha', StoryVideoId>
+  storyVideoId?: Only<'beta' | 'alpha', StoryVideoId>
   startingQuests?: RefTo<'Quest'>[]
   isDefault?: boolean
   startingPartyNPCs?: RefTo<'NPC'>[]
@@ -241,7 +241,7 @@ export interface ArcCapability {
   status: 'active' | 'resolved' | 'dormant'
   minQuestsForConclusion: number
   secrets?: string[]
-  secretGenerationFailures?: Only<'alpha', number>
+  secretGenerationFailures?: Only<'beta' | 'alpha', number>
 }
 
 export interface Arc extends Definition {
@@ -252,12 +252,12 @@ export interface Arc extends Definition {
   minQuestsForConclusion: number
   tags?: string[]
   secrets?: string[]
-  secretGenerationFailures?: Only<'alpha', number>
+  secretGenerationFailures?: Only<'beta' | 'alpha', number>
 }
 
 export interface NarrativeEvent extends Requires<'Name'>, Definition {
   beats: string
-  storyVideoId?: Only<'alpha', StoryVideoId>
+  storyVideoId?: Only<'beta' | 'alpha', StoryVideoId>
   targetTurns?: number
   onCompleteEffects?: Effects
 }
@@ -275,19 +275,19 @@ export interface QuestCapability extends Requires<'Name' | 'QuestProgress'> {
   questDesignBrief?: string
   objectives?: Record<RefTo<'Objective'>, true>
   spatialRelationship?: Only<
-    'production' | 'beta',
+    'production',
     'existingLocalArea' | 'newLocalArea' | 'nearbyNewLocation' | 'distantNewLocation' | 'existingLocationNewAreas'
   >
-  destination?: Only<'alpha', QuestDestination>
+  destination?: Only<'beta' | 'alpha', QuestDestination>
   conclusive?: boolean
 }
 
 export interface Quest extends Requires<'Name'>, Definition {
   questSource: string
-  questLocation?: Only<'production' | 'beta', RefTo<'Location'>>
+  questLocation?: Only<'production', RefTo<'Location'>>
   detailType:
-    | Only<'production' | 'beta', 'basic' | 'detailed'>
-    | Only<'alpha', Per<'destination.kind', { tracking: 'detailed'; newLocation: 'basic' }, 'basic' | 'detailed', 'tracking'>>
+    | Only<'production', 'basic' | 'detailed'>
+    | Only<'beta' | 'alpha', Per<'destination.kind', { tracking: 'detailed'; newLocation: 'basic' }, 'basic' | 'detailed', 'tracking'>>
   status?: 'hidden' | 'planned' | 'available' | 'accepted'
   completionCondition?: CompletionCondition
   onCompleteEffects?: Effects
@@ -298,12 +298,12 @@ export interface Quest extends Requires<'Name'>, Definition {
   activeObjectiveId?: RefTo<'Objective'>
   nextStep?: { text: string; source: 'objective' | 'narrative-event' }
   spatialRelationship?: Only<
-    'production' | 'beta',
+    'production',
     'existingLocalArea' | 'newLocalArea' | 'nearbyNewLocation' | 'distantNewLocation' | 'existingLocationNewAreas'
   >
-  destination?: Only<'alpha', QuestDestination>
+  destination?: Only<'beta' | 'alpha', QuestDestination>
   conclusive?: boolean
-  tags?: Only<'alpha', string[]>
+  tags?: Only<'beta' | 'alpha', string[]>
 }
 
 export interface Abilities {
@@ -314,9 +314,9 @@ export interface Abilities {
   newAbility?: string
 }
 
-export interface Ability extends Requires<'Description' | 'Name', 'alpha'>, Count<{}, 1500> {
-  name: Only<'production' | 'beta', string>
-  description: Only<'production' | 'beta', MaxLength<2000>>
+export interface Ability extends Requires<'Description' | 'Name', 'beta' | 'alpha'>, Count<{}, 1500> {
+  name: Only<'production', string>
+  description: Only<'production', MaxLength<2000>>
   requirements: Count<Requirement[], 10>
   bonus: number
   cooldown: number
@@ -437,21 +437,21 @@ export interface TraitCategory extends Requires<'Name'> {
   subcategories?: { name: string; traits: RefTo<'Trait'>[]; description?: string }[]
 }
 
-export interface Trait extends Requires<'Description' | 'Name', 'alpha'>, Definition, SectionSize<1750000>, WithComponents {
-  name: Only<'production' | 'beta', string>
-  description: Only<'production' | 'beta', string>
-  traitNarrativeEffects: Only<'production' | 'beta', Total<'description', 6000>> | Only<'alpha', Total<'Description.text', 6000>>
+export interface Trait extends Requires<'Description' | 'Name', 'beta' | 'alpha'>, Definition, SectionSize<1750000>, WithComponents {
+  name: Only<'production', string>
+  description: Only<'production', string>
+  traitNarrativeEffects: Only<'production', Total<'description', 6000>> | Only<'beta' | 'alpha', Total<'Description.text', 6000>>
   skills: { skill: RefTo<'Skill'>; modifier: number }[]
   attributes: { attribute: RefTo<'AttributeSettings.attributeNames'>; modifier: number }[]
   resources: { resource: RefTo<'Resource'>; modifier: number }[]
-  startingItems: Only<'production' | 'beta', StartingItem[]>
+  startingItems: Only<'production', StartingItem[]>
   abilities: RefTo<'Ability'>[]
   requirements: Count<Requirement[], 10>
   unlockedBy: RefTo<'Trait' | 'StoryStart'>[]
   excludedBy: RefTo<'Trait' | 'StoryStart'>[]
-  vulnerabilities?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
-  resistances?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
-  immunities?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
+  vulnerabilities?: Only<'production', RefTo<'CombatSettings.damageTypes'>[]>
+  resistances?: Only<'production', RefTo<'CombatSettings.damageTypes'>[]>
+  immunities?: Only<'production', RefTo<'CombatSettings.damageTypes'>[]>
 }
 
 export interface Traits {
@@ -459,8 +459,11 @@ export interface Traits {
   traits: string[]
 }
 
-export interface QuestTrigger extends Requires<'Name', 'alpha'>, Definition, CountWhere<'conditions.type', 'story' | 'action', 500, 4000> {
-  name: Only<'production' | 'beta', string>
+export interface QuestTrigger
+  extends Requires<'Name', 'beta' | 'alpha'>,
+    Definition,
+    CountWhere<'conditions.type', 'story' | 'action', 500, 4000> {
+  name: Only<'production', string>
   conditions: Count<Condition[], 5>
   effects: Count<Effects, 10>
   definitionId?: string
@@ -471,8 +474,10 @@ export interface QuestTrigger extends Requires<'Name', 'alpha'>, Definition, Cou
   phase?: 'planning' | 'state'
 }
 
-export interface TriggerDefinition extends Requires<'Name', 'alpha'>, CountWhere<'conditions.type', 'story' | 'action', 500, 4000> {
-  name: Only<'production' | 'beta', string>
+export interface TriggerDefinition
+  extends Requires<'Name', 'beta' | 'alpha'>,
+    CountWhere<'conditions.type', 'story' | 'action', 500, 4000> {
+  name: Only<'production', string>
   conditions: Count<Condition[], 5>
   effects: Count<Effects, 10>
   script?: string
@@ -796,7 +801,7 @@ export interface ImageModelSource extends World {
   value?: string
 }
 
-export interface VideoModelSource extends World, Only<'alpha'> {
+export interface VideoModelSource extends World, Only<'beta' | 'alpha'> {
   value?: string
 }
 
