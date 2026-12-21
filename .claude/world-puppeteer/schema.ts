@@ -58,6 +58,7 @@ export interface Description {
     NPCType: 8000
     GameMode: 500
     Ability: Only<'beta' | 'alpha', 2000>
+    ItemDefinition: Only<'alpha', 4000>
   }>
 }
 
@@ -66,7 +67,7 @@ export interface Image {
 }
 
 export interface Name {
-  name?: MaxLength<{ GameMode: 120 }>
+  name?: MaxLength<{ GameMode: 120; ItemDefinition: Only<'alpha', 120> }>
 }
 
 export interface Portrait extends Requires<'Character'> {
@@ -135,15 +136,15 @@ export interface WorldVoice extends Requires<'Name'> {
   tags?: string[]
 }
 
-export interface Equipment extends Requires<'Item'> {
-  slot?: string
+export interface Equipment extends Requires<'Item', 'production' | 'beta'> {
+  slot?: Only<'production' | 'beta', string> | Only<'alpha', RefTo<'ItemSettings.itemSlots.slot'>>
 }
 
-export interface ItemBonuses extends Requires<'Item'> {
+export interface ItemBonuses extends Requires<'Item', 'production' | 'beta'> {
   bonuses: Bonus[]
 }
 
-export interface Item extends Requires<'Description' | 'Name'> {
+export interface Item extends Requires<'Description' | 'Name'>, Only<'production' | 'beta'> {
   category: string
   quantity: number
   definitionId?: string
@@ -151,27 +152,28 @@ export interface Item extends Requires<'Description' | 'Name'> {
   estimatedValue?: number
 }
 
-export interface ItemDefinition {
-  name: MaxLength<120>
+export interface ItemDefinition extends Requires<'Description' | 'Name', 'alpha'> {
+  name: Only<'production' | 'beta', MaxLength<120>>
   category: Taxonomy<'ItemSettings.itemCategories'>
-  description: MaxLength<4000>
-  bonuses: Bonus[]
-  imageFocusX?: number
-  imageFocusY?: number
-  imageUrl?: string
-  imageZoom?: number
-  slot?: Matching<'category', RefTo<'ItemSettings.itemSlots.slot'>>
-  mediaContent?: MaxLength<4000>
+  description: Only<'production' | 'beta', MaxLength<4000>>
+  bonuses: Only<'production' | 'beta', Bonus[]>
+  imageFocusX?: Only<'production' | 'beta', number>
+  imageFocusY?: Only<'production' | 'beta', number>
+  imageUrl?: Only<'production' | 'beta', string>
+  imageZoom?: Only<'production' | 'beta', number>
+  slot?: Only<'production' | 'beta', Matching<'category', RefTo<'ItemSettings.itemSlots.slot'>>>
+  mediaContent?: Only<'production' | 'beta', MaxLength<4000>>
   tier?: RefTo<'ItemSettings.tiers'>
   estimatedValue?: Int<Min<0>>
-  needsMediaGeneration?: boolean
+  needsMediaGeneration?: Only<'production' | 'beta', boolean>
 }
 
-export interface ItemImage extends Requires<'Item'> {
+export interface ItemImage extends Requires<'Item', 'production' | 'beta'> {
   imageFocusX?: number
   imageFocusY?: number
   imageZoom?: number
-  mediaContent?: string
+  mediaContent?: Only<'production' | 'beta', string> | Only<'alpha', MaxLength<4000>>
+  needsMediaGeneration?: Only<'alpha', boolean>
 }
 
 export interface NPCCapability extends Requires<'Character'> {
@@ -488,6 +490,8 @@ export interface TriggerDefinition
 
 export interface Area extends Requires<'Place'>, Within<'Location', 'parentLocation' | 'Transform.parentId'> {
   parentLocation?: RefTo<'Location'>
+  outdoor?: Only<'alpha', boolean>
+  imageVariants?: Only<'alpha', Record<RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'>, ImageVariantOverride>>
 }
 
 export interface DetailGeneration {
@@ -510,6 +514,8 @@ export interface Location
     InBounds<'Transform.position', 'BoxCollider2D', 'LocationSettings.regionSize'> {
   entryAreaId?: RefTo<'Area'>
   parentRegion?: RefTo<'Region'>
+  outdoor?: Only<'alpha', boolean>
+  imageVariants?: Only<'alpha', Record<RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'>, ImageVariantOverride>>
 }
 
 export interface Realm extends Requires<'Place'> {}
@@ -626,6 +632,7 @@ export interface LocationSettings extends World {
   newRegionGenerationEnabled: boolean
   encountersEnabled: boolean
   regionMapBorderFeatheringEnabled?: boolean
+  imageVariants?: Only<'alpha', Count<ImageVariant[], 12>>
 }
 
 export interface ItemSettings extends World, Size<5000, 'tiers'> {
@@ -921,6 +928,8 @@ type Effect =
   | { type: 'narrative-event-start'; eventId: RefTo<'NarrativeEvent'> }
   | { type: 'music-track-set'; trackId: RefTo<'GameplayMusicSettings.tracks'> }
   | { type: 'music-track-clear' }
+  | Only<'alpha', { type: 'location-image-variant-set'; variantKey: RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'> }>
+  | Only<'alpha', { type: 'location-image-variant-clear' }>
   | { operator: 'set'; value: RefTo<'Realm'>; type: 'party-realm' }
   | { operator: 'set'; value: RefTo<'Region'>; type: 'party-region' }
   | { operator: 'set'; value: RefTo<'Location'>; type: 'party-location' }
@@ -928,7 +937,7 @@ type Effect =
   | {
       type: 'time-of-day'
       operator: 'set'
-      value: 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'midnight'
+      value: TimeOfDay
     }
   | { type: 'day'; operator: 'add' | 'subtract' | 'set'; value: Min<0> }
   | {
@@ -1291,6 +1300,61 @@ type Condition =
       type: 'read-array'
       key: string
     }
+
+type TimeOfDay = 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'midnight'
+
+type ImageVariantOverride = {
+  mode?: 'auto' | 'manual' | 'disabled'
+  imageUrl?: When<'mode', 'manual', NonBlank, string>
+  promptGuidance?: MaxLength<300>
+}
+
+type ImageVariant = {
+  key: Unique<Pattern<'^(?!none$)[a-z0-9][a-z0-9_-]{0,39}$'>>
+  name: NonBlank<MaxLength<60>>
+  enabled?: boolean
+  scope?: 'outdoor' | 'all'
+  match?: 'all' | 'any'
+  timeOfDay?: Count<TimeOfDay[], 7>
+  conditions?: Count<ImageVariantCondition[], 8>
+  description?: MaxLength<240>
+  promptGuidance?: MaxLength<500>
+  autoGenerate?: boolean
+}
+
+type ImageVariantCondition =
+  | {
+      operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
+      value: number
+      type: 'game-tick' | 'day'
+    }
+  | { operator: 'equals' | 'notEquals'; value: RefTo<'Realm'>; type: 'party-realm' }
+  | { operator: 'contains' | 'notContains'; value: string; type: 'party-realm' }
+  | { operator: 'equals' | 'notEquals'; value: RefTo<'Region'>; type: 'party-region' }
+  | { operator: 'contains' | 'notContains'; value: string; type: 'party-region' }
+  | { operator: 'equals' | 'notEquals'; value: RefTo<'Location'>; type: 'party-location' }
+  | { operator: 'contains' | 'notContains'; value: string; type: 'party-location' }
+  | { operator: 'equals' | 'notEquals'; value: RefTo<'Area'>; type: 'party-area' }
+  | { operator: 'contains' | 'notContains'; value: string; type: 'party-area' }
+  | { operator: 'equals' | 'notEquals'; value: RefTo<'StoryStart'>; type: 'story-start' }
+  | { operator: 'contains' | 'notContains'; value: string; type: 'story-start' }
+  | { operator: 'equals' | 'notEquals' | 'contains' | 'notContains'; value: string; type: 'time-of-day' }
+  | { operator: 'equals' | 'notEquals' | 'contains' | 'notContains'; value: string; type: 'quest-status'; questId: RefTo<'Quest'> }
+  | {
+      operator: 'equals' | 'notEquals' | 'contains' | 'notContains'
+      value: string
+      type: 'narrative-event-status'
+      eventId: RefTo<'NarrativeEvent'>
+    }
+  | { operator: 'equals' | 'notEquals' | 'contains' | 'notContains'; value: string; type: 'read-string'; key: NonBlank }
+  | {
+      operator: 'equals' | 'notEquals' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual'
+      value: number
+      type: 'read-number'
+      key: NonBlank
+    }
+  | { operator: 'equals' | 'notEquals'; value: boolean; type: 'read-boolean'; key: NonBlank }
+  | { operator: 'contains' | 'notContains'; value: string | number | boolean; type: 'read-array'; key: NonBlank }
 
 type Shot = { establishingShot?: ImageShot }
 
