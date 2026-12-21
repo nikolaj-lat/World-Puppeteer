@@ -39,6 +39,7 @@ TypeScript files carry no comments. Anything in the code that looks wrong but is
 
 ## tools.ts
 
+- **`extras/`:** every `.ts` file there exports `extend(tools, current)`, called once at startup with the tools table, which it changes in place (add a tool, or wrap an existing one's `run`). `current` is passed in because tools.ts is the server's entry point and exports no values; an extra imports anything else from db.ts, reading.ts and voyage.ts, and reads its own keys with `secret`. The folder isn't on `main`, so branches that only add files there never conflict with it.
 - **`world` create, mod:** a new mod is pulled straight after Voyage makes it, so it starts as Voyage's blank template instead of `minimal`. A mod is its difference from that template, so pushing `minimal` would empty the template's settings in every world that adds the mod.
 - **`reopen`, no close:** switching worlds or environments leaves the old connection open, because a call still running (a push waiting on Voyage) holds it and writes through it once Voyage answers.
 - **`pull`, first pull:** a new world is compared with `minimal` ignoring nulls, since the database drops null fields (an open success band's `minScore: null`), so a fresh world never reads as having content of its own.

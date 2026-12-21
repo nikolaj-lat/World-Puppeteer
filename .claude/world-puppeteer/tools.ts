@@ -4,6 +4,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, 
 import { createServer, type Server } from 'node:http'
 import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { pathToFileURL } from 'node:url'
 import {
   activeSlug,
   change,
@@ -54,7 +55,7 @@ import {
 } from './voyage.ts'
 
 type Args = Record<string, any>
-type Tool = { description: string; inputSchema: object; run: (args: Args) => unknown }
+export type Tool = { description: string; inputSchema: object; run: (args: Args) => unknown }
 
 let open: World | undefined
 const current = () => {
@@ -1172,6 +1173,10 @@ const tools: Record<string, Tool> = {
     }
   }
 }
+
+const EXTRAS = join(import.meta.dirname, 'extras')
+const extras = existsSync(EXTRAS) ? readdirSync(EXTRAS).filter((f) => f.endsWith('.ts')) : []
+for (const file of extras.sort()) (await import(pathToFileURL(join(EXTRAS, file)).href)).extend(tools, current)
 
 const versions = JSON.parse(readFileSync(join(CLAUDE, 'version.json'), 'utf8')) as Record<Env, string>
 const written: Record<string, string> = {}
