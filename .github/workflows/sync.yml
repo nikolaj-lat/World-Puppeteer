@@ -8,19 +8,28 @@ concurrency: sync
 
 jobs:
   sync:
-    if: github.repository_owner == 'nikolaj-lat'
+    if: github.repository_owner == 'nikolaj-lat' && github.repository != 'nikolaj-lat/World-Puppeteer'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      BRANCH: ${{ github.repository == 'nikolaj-lat/World-Puppeteer' && 'extras' || 'private' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [private, extras]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.BRANCH }}
           fetch-depth: 0
-      - run: |
+          persist-credentials: false
+      - env:
+          BRANCH: ${{ matrix.branch }}
+          REPO: ${{ matrix.branch == 'extras' && 'nikolaj-lat/World-Puppeteer' || github.repository }}
+          TOKEN: ${{ matrix.branch == 'extras' && secrets.PUBLIC_PUSH_TOKEN || github.token }}
+        run: |
+          url="https://x-access-token:$TOKEN@github.com/$REPO.git"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch -q "$url" "$BRANCH"
+          git checkout -q --detach FETCH_HEAD
           git merge -q -m 'merge main' "$GITHUB_SHA"
-          git push -q origin "HEAD:$BRANCH"
+          git push -q "$url" "HEAD:refs/heads/$BRANCH"
