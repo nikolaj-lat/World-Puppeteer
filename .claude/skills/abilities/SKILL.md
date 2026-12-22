@@ -11,14 +11,14 @@ Create and edit entities with the `Ability` component through the World Puppetee
 
 ## Where the Fields Go
 
-An ability's name and description sit either on `Ability` itself or in companion components on the same entity: the name in `Name` (`name`), the description in `Description` (`text`). `describe Ability` shows which fields the ability component has in this world; whatever it lacks goes in the companion component, in the same `create`.
+An ability's name and description sit in companion components on the same entity, both required and set in the same `create`: the name in `Name` (`name`), the description in `Description` (`text`).
 
 ## Required Fields
 
 | Field | Requirement |
 |-------|-------------|
-| `name` (or `Name.name`) | Display name. Traits reference the ability by its id |
-| `description` (or `Description.text`) | 2-3 sentences covering what the ability does and adding character flavor |
+| `Name.name` | Display name. Traits reference the ability by its id |
+| `Description.text` | 2-3 sentences covering what the ability does and adding character flavor |
 | `requirements` | At least one requirement to unlock the ability |
 | `bonus` | Equal to the skill level required to unlock it |
 | `cooldown` | Always `0` unless ability would be game-breaking without a limit |

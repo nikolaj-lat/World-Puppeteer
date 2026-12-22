@@ -206,7 +206,6 @@
       "quest-init": ["makes available the quest", "is made available by"],
       "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
     },
-    "Quest.questLocation": ["takes place at the location", "is the place of the quest"],
     "QuestCapability.completionCondition.eventId": {
       "narrative-event-completed": ["is completed at the end of the narrative event", "completes, when it ends, the quest"]
     },
@@ -395,7 +394,6 @@
     },
     "Trait.resources.resource": ["modifies the resource", "is modified by the trait"],
     "Trait.skills.skill": ["modifies the skill", "is modified by the trait"],
-    "Trait.startingItems.item": ["gives at the start the item", "is given at the start by"],
     "Trait.unlockedBy": ["is unlocked by", "unlocks the trait"],
     "TraitCategory.subcategories.traits": ["offers, in a subcategory, the trait", "is offered in a subcategory of"],
     "TraitCategory.traits": ["offers the trait", "is offered in the category"],

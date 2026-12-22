@@ -15,6 +15,6 @@ Read the quests skill for fields and creative guidance.
 ## Chaining
 
 If referenced entities don't exist, spawn agents in parallel:
-- `questLocation`, `destination.location`, `destination.area` → **locations** agent
+- `destination.location`, `destination.area` → **locations** agent
 - `destination.region` → **regions** agent
 - the giver named in `questSource` → **npcs** agent

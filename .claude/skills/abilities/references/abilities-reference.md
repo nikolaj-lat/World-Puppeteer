@@ -1,22 +1,22 @@
 # Abilities Reference
 
-Complete documentation for the `Ability` component and the components that can carry an ability's name and description. Field types come from `describe Ability`, `describe Name` and `describe Description`.
+Complete documentation for the `Ability` component and the components that carry an ability's name and description. Field types come from `describe Ability`, `describe Name` and `describe Description`.
 
 ## Where Each Field Lives
 
-| Field | On `Ability` | Or in a companion component |
-|-------|--------------|-----------------------------|
-| Name | `Ability.name` | `Name.name` |
-| Description | `Ability.description` | `Description.text` |
+| Field | Component |
+|-------|-----------|
+| Name | `Name.name` |
+| Description | `Description.text` |
 
-Both sit on the ability's own entity. `describe Ability` shows which fields the ability component has in a world; a field it lacks belongs in the companion component, and the database refuses it on `Ability`. Where they are components, an ability requires both.
+Both sit on the ability's own entity, and an ability requires both.
 
 ## Fields
 
 | Field | | Notes |
 |-------|---|-------|
-| `name` / `Name.name` | ✅ | Display name. Traits reference the ability by its id |
-| `description` / `Description.text` | ✅ | What the ability does |
+| `Name.name` | ✅ | Display name. Traits reference the ability by its id |
+| `Description.text` | ✅ | What the ability does |
 | `requirements` | ✅ | Prerequisites to unlock |
 | `bonus` | ✅ | Power bonus when used in actions |
 | `cooldown` | ✅ | Turns between uses |

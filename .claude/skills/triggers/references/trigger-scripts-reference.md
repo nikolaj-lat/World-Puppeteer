@@ -300,13 +300,12 @@ There's no separate `script`-specific size limit. Keep scripts short; put shared
 
 ## Full Trigger Examples
 
-These are complete `TriggerDefinition` field sets, as passed to `create`; where `TriggerDefinition` has no `name` field, the name goes in the `Name` component instead. Use them as starting points; every reference is an entity id.
+These are complete `TriggerDefinition` field sets, as passed to `create` together with the trigger's `Name` component. Use them as starting points; every reference is an entity id.
 
 ### Skip effects conditionally (gate on a resource value)
 
 ```json
 {
-  "name": "[trigger name]",
   "conditions": [
     { "type": "party-location", "operator": "equals", "value": "<Location id>" }
   ],
@@ -323,7 +322,6 @@ These are complete `TriggerDefinition` field sets, as passed to `create`; where 
 
 ```json
 {
-  "name": "[trigger name]",
   "conditions": [],
   "script": "const tick = check({ type: 'game-tick' })\neffects[0] = { type: 'story', instruction: '[instruction] ' + tick }",
   "effects": [
@@ -337,7 +335,6 @@ These are complete `TriggerDefinition` field sets, as passed to `create`; where 
 
 ```json
 {
-  "name": "[trigger name]",
   "conditions": [
     { "type": "party-location", "operator": "equals", "value": "<Location id>" }
   ],
@@ -354,7 +351,6 @@ These are complete `TriggerDefinition` field sets, as passed to `create`; where 
 
 ```json
 {
-  "name": "[trigger name]",
   "conditions": [],
   "script": "if (!storage['<key>']) { storage['<key>'] = {} }\nstorage['<key>'].visited = storage['<key>'].visited || []\nconst loc = check({ type: 'party-location' })\nif (!storage['<key>'].visited.includes(loc)) {\n  storage['<key>'].visited.push(loc)\n  log('[log text] ' + loc)\n}",
   "effects": [],

@@ -8,11 +8,11 @@ Every species requires:
 
 | Entity | Component | Key Fields |
 |--------|-----------|------------|
-| **NPC Type** | `NPCType` | description (`NPCType.description`, or `Description.text` where `NPCType` has none) |
-| **Trait** | `Trait` | description (`Trait.description`, or `Description.text` where `Trait` has none), `traitNarrativeEffects` |
+| **NPC Type** | `NPCType` | `Description.text` |
+| **Trait** | `Trait` | `Description.text`, `traitNarrativeEffects` |
 | **World Lore** | `WorldLore` | `Description.text` |
 
-Below, "description" means whichever of those fields the world has; `describe NPCType` and `describe Trait` show which. A Skill's description is always its `Description.text`.
+Below, "description" means the entity's `Description.text`, for a Skill too.
 
 ## Description Alignment
 
@@ -121,13 +121,13 @@ Every species trait must include all of these fields:
 
 | Field | Requirement |
 |-------|-------------|
-| `name` (or `Name.name`) | Display name. Other records reference the trait by its id |
-| `description` (or `Description.text`) | Lore paragraphs + skill blocks (double newline separated) |
+| `Name.name` | Display name. Other records reference the trait by its id |
+| `Description.text` | Lore paragraphs + skill blocks (double newline separated) |
 | `traitNarrativeEffects` | Lore paragraphs only (no skills) |
 | `attributes` | Array of attribute modifiers |
 | `skills` | Exactly 3 Innate skill modifiers (Skill ids) |
 | `resources` | Array of resource modifiers (can be empty `[]`) |
-| `startingItems` (or `StartingItems.items`) | Items granted. On `Trait` it can be empty `[]`; leave the `StartingItems` component off when there are none |
+| `StartingItems.items` | Items granted. Leave the `StartingItems` component off when there are none |
 | `abilities` | Ability ids granted (can be empty `[]`) |
 | `unlockedBy` | Leave empty `[]` - NOT YET IMPLEMENTED IN UI |
 | `excludedBy` | Leave empty `[]` - NOT YET IMPLEMENTED IN UI |

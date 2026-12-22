@@ -4,7 +4,7 @@ Complete documentation for the `Quest` and `Objective` components. Each quest is
 
 ## Quest Fields
 
-A quest's name is the `Name` component (`name`) on the quest's entity, which a quest requires. A quest has either `destination` or `questLocation`/`spatialRelationship`; `describe Quest` shows which.
+A quest's name is the `Name` component (`name`) on the quest's entity, which a quest requires.
 
 | Field | | Description |
 |-------|---|-------------|
@@ -15,10 +15,8 @@ A quest's name is the `Name` component (`name`) on the quest's entity, which a q
 | `completionCondition` | ✅ | How quest completion is detected (see below); omit for quests completed only by explicit effects |
 | `status` | ⚠️ | Starting status (default `hidden`); see Starting Status below |
 | `questDesignBrief` | ✅ | Free-form design guidance for AI quest generation |
-| `detailType` | ✅ | `basic` (the AI fills in details on accept) or `detailed` (authored as is). With `destination`, it must match `destination.kind` (see Destinations) |
-| `destination` | ⚠️ | Where Quest has it. Where the quest takes place (see Destinations); omitted = `{ kind: 'tracking' }` |
-| `spatialRelationship` | ✅ | Where Quest has it. Where to generate the location; `basic` only, required there |
-| `questLocation` | ⚠️ | Where Quest has it. Location id; `detailed` only. Omitted = locationless quest (see Quest Step Phases) |
+| `detailType` | ✅ | `basic` (the AI fills in details on accept) or `detailed` (authored as is). It must match `destination.kind` (see Destinations) |
+| `destination` | ⚠️ | Where the quest takes place (see Destinations); omitted = `{ kind: 'tracking' }` |
 | `objectives` | ✅ | Authored objective ladder: `{ <Objective id>: true }`, in ladder order |
 | `activeObjectiveId` | ✅ | Currently highlighted objective's id (normally managed by trigger effects) |
 | `nextStep` | ✅ | `{ text, source: 'objective' \| 'narrative-event' }`: short guidance shown on the quest UI (normally managed by trigger effects) |
@@ -132,18 +130,7 @@ Once accepted, quests track progress through phases:
 
 Phase auto-advances when the player reaches the required location or area.
 
-**Phase initialization logic (with `spatialRelationship`):**
-- **Local quests** (`existingLocalArea`, `newLocalArea`): Start at `goToArea` phase (player already at location)
-- **Remote quests with area navigation** (`existingLocationNewAreas`): Start at `goToLocation`, then transition to `goToArea` once at location
-- **Other remote quests** (`nearbyNewLocation`, `distantNewLocation`): Start at `goToLocation`, then skip directly to `completeObjectives` once at location
-
-Phases are runtime-only; the engine initializes them from the quest's `spatialRelationship`.
-
-An authored `basic` quest with a blank `questLocation` counts as already at the location: it skips the travel phases and advances to `completeObjectives` immediately.
-
-A `detailed` quest without a `questLocation` behaves the same way: it skips travel, starts directly in objective mode (`completeObjectives`), and shows its `mainObjective` as the current step; no location is revealed on accept. `spatialRelationship` applies to `basic` quests only.
-
-**Phase initialization logic (with `destination`):**
+Phases are runtime-only; the engine initializes them from the quest's `destination`:
 - `tracking`: starts at `completeObjectives`
 - `existing`: starts at `goToLocation` unless the party is already there, then `goToArea` when `area` is set and the party isn't in it, then `completeObjectives`
 - `newLocation`: no phase until the AI has created the location on accept; then as `existing`
@@ -182,18 +169,7 @@ Revealing or completing an objective produces a player-visible status update whe
 
 Common uses: reveal the next quest in a chain (`quest-plan`, `quest-init`, `quest-accept`), grant rewards (`player-resource`, `player-experience`), or start a narrative event (`narrative-event-start`).
 
-## Detail Types
-
-With `questLocation` and `spatialRelationship`:
-
-| Type | Location Handling |
-|------|-------------------|
-| `basic` | AI generates via `spatialRelationship` |
-| `detailed` | Uses exact `questLocation`; locationless (objective mode from the start) when omitted |
-
 ## Destinations
-
-`destination` takes the place of `questLocation` and `spatialRelationship`:
 
 | `kind` | Fields | Required `detailType` | Behavior |
 |--------|--------|-----------------------|----------|
@@ -202,18 +178,6 @@ With `questLocation` and `spatialRelationship`:
 | `newLocation` | `region` ✅ Region id, `name` ✅ text | `basic` | On accept the AI creates a location named `name` in `region`, then travel. With no room for it in the region the quest becomes `tracking` |
 
 A missing `destination` is `tracking`, so it needs `detailType: 'detailed'`. Voyage refuses any other `detailType` pairing (`invalid-choice`); the database refuses it first. Offering or accepting a quest reveals a hidden `existing` location. On accept the engine rechecks the destination: an `existing` one whose location or area is gone becomes `tracking`; a `newLocation` whose `name` matches a location in the same region becomes `existing` there, and one matching a location in another region or a region name becomes `tracking`.
-
-## Spatial Relationships
-
-Where Quest has it. For `basic` quests, defines where the AI generates the quest location:
-
-| Relationship | Description |
-|--------------|-------------|
-| `existingLocalArea` | Current location, existing area |
-| `newLocalArea` | Current location, new area created |
-| `nearbyNewLocation` | New location generated nearby |
-| `distantNewLocation` | New location generated far away |
-| `existingLocationNewAreas` | Existing location, new areas added |
 
 ## Auto-Generated Triggers
 
@@ -279,7 +243,7 @@ While a narrative event is active, generated-quest creation is fully suppressed 
 | Task | Reads | Writes |
 |------|-------|--------|
 | Game initialization | quests (definitions) | quests (instances) |
-| `generateProblemDetails` | spatialRelationship or destination, questDesignBrief | questLocation, startingArea (with `destination`: destination, detailType `detailed`, giver and NPCs) |
+| `generateProblemDetails` | destination, questDesignBrief | destination, detailType `detailed`, giver and NPCs |
 | `generateNewQuests` | planned and available quests (duplicate avoidance) | Creates new Quest instances |
 | Trigger effects | status | status, objectives, next-step changes |
 | UI | All fields for quest log | - |
@@ -288,7 +252,6 @@ While a narrative event is active, generated-quest creation is fully suppressed 
 
 | Field | References |
 |-------|------------|
-| `questLocation` | `Location` id |
 | `destination.location`, `destination.area` | `Location` id, `Area` id inside that location |
 | `destination.region` | `Region` id |
 | `objectives` keys, `activeObjectiveId` | `Objective` ids |
