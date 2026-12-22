@@ -7,15 +7,20 @@ import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import {
   activeSlug,
+  alike,
   change,
   type Data,
   type Entity,
   editedViews,
   entityIds,
   history,
+  latest,
+  leftoverLines,
+  leftovers,
   newId,
   openWorld,
   read,
+  refit,
   render,
   renderAll,
   replaceAll,
@@ -153,7 +158,27 @@ async function checked<T extends object>(w: World, edit: () => T) {
 const basePath = (w: World) => join(WORLDS, w.slug, 'base.json')
 const baseOf = (w: World): Surface | undefined =>
   existsSync(basePath(w)) ? reproject(w, JSON.parse(readFileSync(basePath(w), 'utf8'))) : undefined
-const saveBase = (w: World, s: Surface) => writeFileSync(basePath(w), JSON.stringify(s))
+function settle(w: World) {
+  if (!existsSync(basePath(w))) return
+  const synced = JSON.parse(readFileSync(basePath(w), 'utf8')) as Surface
+  const rows = new Map(latest(w).map((r) => [`${r.entity} ${r.component}`, r.data]))
+  const same = [...leftovers(w)].flatMap(([from, ids]) => {
+    const [component, field] = from.split('.')
+    const before = (id: string) =>
+      (id === WORLD_ID ? synced.roots[component[0].toLowerCase() + component.slice(1)] : synced.entities[id]?.[component]) as
+        | Data
+        | undefined
+    return ids
+      .filter((id) => canonical(before(id)?.[field]) === canonical(JSON.parse(rows.get(`${id} ${component}`) as string)[field]))
+      .map((id) => ({ id, component, field }))
+  })
+  if (same.length) change(w, 'pull', "old fields Voyage's copy replaces", [], same)
+}
+
+function saveBase(w: World, s: Surface) {
+  settle(w)
+  writeFileSync(basePath(w), JSON.stringify(s))
+}
 const entityCount = (s: Surface) => Object.keys(s.entities).length
 const both = (a: Surface, b: Surface): Surface => ({ entities: { ...a.entities, ...b.entities }, roots: {} })
 
@@ -166,7 +191,12 @@ async function adopt(w: World, summary: string, sent?: Surface, expected?: Surfa
   saveBase(w, remote)
   renderAll(w)
   const changedByVoyage = expected ? diff(expected, remote, true) : []
-  return { entities: entityCount(kept), ...(changedByVoyage.length && { changedByVoyage }), dropped, leftOut: w.leftOut.splice(0) }
+  return {
+    entities: entityCount(kept),
+    ...(changedByVoyage.length && { changedByVoyage }),
+    dropped: alike(dropped),
+    leftOut: leftoverLines(w)
+  }
 }
 
 async function modScope(w: World, remote: Surface, next: Surface) {
@@ -232,8 +262,8 @@ async function pull(w: World, confirm?: string) {
         lines: conflicts.map((c) => describeConflict(both(local, remote), c, 'ours'))
       }
     }),
-    dropped,
-    leftOut: w.leftOut.splice(0)
+    dropped: alike(dropped),
+    leftOut: leftoverLines(w)
   }
 }
 
@@ -488,7 +518,7 @@ const tools: Record<string, Tool> = {
       }
       if (action === 'env') {
         const w = reopen(current().slug, env)
-        return { env: w.env, dropped: w.dropped, leftOut: w.leftOut.splice(0) }
+        return { env: w.env, dropped: alike(w.dropped), leftOut: leftoverLines(w) }
       }
       if (action === 'use' && !worldSlugs().includes(slug)) throw new Error(`No world ${slug}. Worlds: ${worldSlugs().join(', ')}`)
       if (action === 'create' && !/^[a-z0-9-]+$/.test(slug ?? ''))
@@ -512,8 +542,8 @@ const tools: Record<string, Tool> = {
         env: w.env,
         linked: settings(slug).shortId,
         ...(settings(slug).mod && { mod: true }),
-        dropped: w.dropped,
-        leftOut: w.leftOut.splice(0)
+        dropped: alike(w.dropped),
+        leftOut: leftoverLines(w)
       }
     }
   },
@@ -669,6 +699,28 @@ const tools: Record<string, Tool> = {
       return lines.length ? lines.join('\n') : 'No differences.'
     }
   },
+  refit: {
+    description:
+      "Deal with values left over from a format Voyage has since changed, listed under leftOut and at session start. from is the listed field. With to, the value moves to the field where the current format keeps it (use describe to find it), on every entity listed; one that already has a value there is left alone and reported. Without to, the old value is let go: only once it is set in its new place another way, or the creator agrees it isn't needed. It stays in history either way.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', pattern: '^[^.]+[.].+$', description: 'Component.field, as listed.' },
+        to: { type: 'string', pattern: '^[^.]+[.][^.]+$', description: 'Component.field in the current format.' },
+        ids: { type: 'array', items: { type: 'string' }, description: 'Only these entities.' },
+        summary: { type: 'string' }
+      },
+      required: ['from', 'summary']
+    },
+    run: ({ from, to, ids, summary }) => {
+      const w = current()
+      return checked(w, () => {
+        const result = refit(w, from, to, summary, ids)
+        renderAll(w)
+        return result
+      })
+    }
+  },
   history: {
     description: 'Every change to an entity, oldest first, with each component as it was after the change.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
@@ -688,7 +740,7 @@ const tools: Record<string, Tool> = {
       const w = current()
       const left = restore(w)
       if (left.length)
-        throw new Error(`These didn't fit the schema and would be lost on push. Fix or remove them first:\n${left.join('\n')}`)
+        throw new Error(`These didn't fit the schema and would be lost on push. Fix or remove them first:\n${alike(left).join('\n')}`)
       const { world, etag, upgrade } = await fetchRemote(w)
       const remote = surface(w, world.initialGameState)
       const local = compile(w)
@@ -700,7 +752,8 @@ const tools: Record<string, Tool> = {
       if (!changes.length) {
         if (diff(local, merged).length) return 'Nothing to push; Voyage has changes this world lacks: pull them.'
         saveBase(w, remote)
-        return 'Voyage already has this world. Nothing to push.'
+        const lines = leftoverLines(w)
+        return `Voyage already has this world. Nothing to push.${lines.length ? ` Still left over here, and not on Voyage:\n${lines.join('\n')}` : ''}`
       }
       const next = overlay(w, world.initialGameState, merged, !!base)
       const { json } = await api(w.env, 'POST', '/validate', {
@@ -708,7 +761,7 @@ const tools: Record<string, Tool> = {
         timeoutMs: 30_000
       })
       const errors = json?.data?.errors ?? []
-      const plan = hashOf({ next, etag, upgrade }).slice(0, 12)
+      const plan = hashOf({ next, etag, upgrade, leftOut: leftoverLines(w) }).slice(0, 12)
       let adding = false
       const report = {
         world: `${world.title} (${linked(w)})`,
@@ -724,6 +777,12 @@ const tools: Record<string, Tool> = {
         }),
         ...(!base && { firstPush: `${world.title} has never been synced with this world, so this push replaces Voyage's copy.` }),
         kept: base ? diff(local, merged) : [],
+        ...(leftovers(w).size && {
+          leftOut: {
+            note: 'These have no place in the current format, so Voyage does not get them. Ask the creator before pushing without them.',
+            fields: leftoverLines(w)
+          }
+        }),
         ...(world.isMod && { mod: await modScope(w, remote, merged) }),
         errors,
         warnings: json?.data?.warnings ?? []

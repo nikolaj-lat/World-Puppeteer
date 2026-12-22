@@ -2,12 +2,14 @@ import { createHash, randomBytes } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync, type StatementSync } from 'node:sqlite'
+import { isDeepStrictEqual } from 'node:util'
 import {
   blank,
   type Component,
   components,
   ENVS,
   type Env,
+  empty,
   type Field,
   known,
   merge,
@@ -387,7 +389,6 @@ export type World = {
   components: Component[]
   layout: Layout
   dropped: string[]
-  leftOut: string[]
   refused: string[]
 }
 export type Settings = { env: Env; shortId?: string; importedFrom?: 'tabs'; mod?: boolean }
@@ -441,7 +442,6 @@ export function openWorld(slug: string, env?: Env): World {
     components: components(current),
     layout: layoutFor(current),
     dropped: [],
-    leftOut: [],
     refused: []
   }
   const rebuilt = rebuild(world)
@@ -577,9 +577,7 @@ export function putAll(world: World, writes: { id: string; component: string; da
     sql(world.db, 'INSERT OR IGNORE INTO entities (id) VALUES (?)').run(segment(w.id))
     world.db.exec('SAVEPOINT one')
     try {
-      const unknown: string[] = []
-      put(world, w.id, w.component, known({ kind: 'object', fields: componentOf(world, w.component).fields }, w.data, unknown) as Data)
-      if (unknown.length) world.leftOut.push(`${w.component} on ${w.id}: ${unknown.join(', ')}`)
+      put(world, w.id, w.component, known({ kind: 'object', fields: componentOf(world, w.component).fields }, w.data) as Data)
     } catch (error) {
       world.db.exec('ROLLBACK TO one')
       hold(world, w.id, w.component)
@@ -1167,7 +1165,67 @@ const latestOf = (world: World, id: string, component: string) => {
 
 export type Write = { id: string; component?: string; data?: Data | null }
 
-export function change(world: World, source: string, summary: string, writes: Write[]) {
+export type Leftover = { id: string; component: string; field: string }
+
+export function leftovers(world: World): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const { entity, component, data } of latest(world)) {
+    const c = world.components.find((c) => c.name === component)
+    const value = JSON.parse(data) as Data
+    const unknown = c ? [] : Object.keys(value)
+    if (c) known({ kind: 'object', fields: c.fields }, value, unknown)
+    const left = unknown.filter((path) => !empty(path.split('.').reduce<unknown>((v, k) => (v as Data)[k], value)))
+    for (const field of new Set(left.map((path) => `${component}.${path.replace(/\.\d+(?=\.|$)/g, '.*')}`)))
+      out.set(field, [...(out.get(field) ?? []), entity])
+  }
+  return out
+}
+const some = (ids: string[]) => `${ids.slice(0, 5).join(', ')}${ids.length > 5 ? ', …' : ''}`
+export const alike = (dropped: string[]) =>
+  [...Map.groupBy(dropped, (line) => line.replace(/ on [^:]+:/, '').replace(/points at .+, but/, 'points at an id, but')).values()].map(
+    (lines) => {
+      const ids = [...new Set(lines.map((line) => line.match(/ on ([^:]+):/)?.[1] ?? ''))]
+      return lines.length > 1 ? `${lines[0]} (${lines.length} like this, on ${ids.length}: ${some(ids)})` : lines[0]
+    }
+  )
+export const leftoverLines = (world: World) => [...leftovers(world)].map(([field, ids]) => `${field} on ${ids.length}: ${some(ids)}`)
+
+export function refit(world: World, from: string, to: string | undefined, summary: string, only?: string[]) {
+  const all = leftovers(world)
+  const ids = all.get(from)?.filter((id) => !only || only.includes(id)) ?? []
+  if (!ids.length) throw new Error(`Nothing is left over in ${from}. Left over: ${[...all.keys()].join(', ') || 'nothing'}.`)
+  const [component, field, ...inner] = from.split('.')
+  if (to && inner.length)
+    throw new Error(`${from} sits inside ${component}.${field}. Set its new place by hand, then call this without to.`)
+  const [target, place] = to?.split('.') ?? []
+  const old = (id: string) => latestOf(world, id, component)[field]
+  const there = (id: string) => read(world, id)?.components[target]
+  const free = (id: string) => there(id)?.[place] === undefined
+  const taken = to ? ids.filter((id) => !free(id) && !isDeepStrictEqual(there(id)?.[place], old(id))) : []
+  const moving = ids.filter((id) => !taken.includes(id))
+  const writes = to ? moving.filter(free).map((id) => ({ id, component: target, data: { ...there(id), [place]: old(id) } })) : []
+  if (moving.length)
+    change(
+      world,
+      'agent',
+      summary,
+      writes,
+      moving.map((id) => ({ id, component, field }))
+    )
+  return {
+    [to ? 'moved' : 'letGo']: moving.length,
+    ...(taken.length && {
+      taken: {
+        note: `${to} already holds something else on these ${taken.length}, so they were left alone. Ask the creator which to keep.`,
+        entities: taken.slice(0, 20).map((id) => ({ id, [from]: old(id), [to as string]: there(id)?.[place] }))
+      }
+    }),
+    dropped: alike(world.dropped),
+    leftOut: leftoverLines(world)
+  }
+}
+
+export function change(world: World, source: string, summary: string, writes: Write[], settled: Leftover[] = []) {
   const db = world.db
   db.exec('BEGIN')
   try {
@@ -1196,6 +1254,20 @@ export function change(world: World, source: string, summary: string, writes: Wr
         if (w.id === WORLD_ID) throw new Error('The world entity holds the world settings and stays.')
         sql(db, 'DELETE FROM entities WHERE id = ?').run(w.id)
       }
+    }
+    for (const { id, component, field } of settled) {
+      const data = latestOf(world, id, component)
+      const c = world.components.find((c) => c.name === component)
+      const f = c?.fields.find((f) => f.name === field)
+      if (f) data[field] = known(f.type, data[field])
+      else delete data[field]
+      sql(db, 'DELETE FROM history WHERE change = ? AND entity = ? AND component = ?').run(lastInsertRowid, id, component)
+      sql(db, 'INSERT INTO history (change, entity, component, data) VALUES (?, ?, ?, ?)').run(
+        lastInsertRowid,
+        id,
+        component,
+        c || Object.keys(data).length ? JSON.stringify(data) : null
+      )
     }
     const broken = brokenRefs(world)
     if (broken.length) throw new Error(broken.map((b) => `${b.component} on ${b.entity}: ${b.message}`).join('\n'))
