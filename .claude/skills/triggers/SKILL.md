@@ -231,6 +231,15 @@ Format: `{ type: 'story' | 'action', query: 'natural language description' }`
 { type: 'music-track-clear' }  // Clears the override, returning music to AI selection
 ```
 
+### Image Variant Effects
+
+```typescript
+{ type: 'location-image-variant-set', variantKey: '<variant key>' }  // Holds one image variant everywhere: a key of LocationSettings.imageVariants, 'day' or 'night'
+{ type: 'location-image-variant-clear' }  // Releases it, returning to the variants' own rules
+```
+
+Only where `TriggerDefinition` lists them. Pair every set with a trigger that clears it.
+
 ### Game Ending Effects
 
 ```typescript

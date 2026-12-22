@@ -587,6 +587,23 @@ interface MusicTrackClearEffect {
 
 `music-track-set` sets a music override to that track family from the world's gameplay music settings. The override beats AI-selected music until cleared — by `music-track-clear` or by another `music-track-set`. The effect only applies when `trackId` exists in `GameplayMusicSettings.tracks`; an unknown id is ignored.
 
+### Image Variant Effects
+
+Where `TriggerDefinition` lists them.
+
+```typescript
+interface LocationImageVariantSetEffect {
+  type: 'location-image-variant-set'
+  variantKey: string                // key of a LocationSettings.imageVariants entry, 'day' or 'night'
+}
+
+interface LocationImageVariantClearEffect {
+  type: 'location-image-variant-clear'
+}
+```
+
+`location-image-variant-set` shows that variant wherever the party is, ahead of every variant's own rules, until `location-image-variant-clear` or another set. A place that has the variant `disabled`, or a variant that isn't enabled, falls back to the rules. It picks a version of the art and leaves the base image alone, unlike `location-image`.
+
 ### Game Ending Effects
 
 ```typescript
@@ -706,5 +723,6 @@ Whether the trigger fires at all is the same as for a party-scoped trigger: a me
 | `effects[].attribute` (player-attribute) | `AttributeSettings.attributeNames` |
 | `effects[].location` / `effects[].area` (npc-placement moveTo) | `Location` id and one of its `Area` ids |
 | `effects[].trackId` (music-track-set) | Key of `GameplayMusicSettings.tracks` (validated) |
+| `effects[].variantKey` (location-image-variant-set) | `key` of a `LocationSettings.imageVariants` entry, `day` or `night` (validated) |
 | `effects[].resource` | `Resource` id |
 | `effects[].value` (player-traits) | `Trait` id |

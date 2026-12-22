@@ -33,6 +33,8 @@ A location is an entity with the `Location` component; each of its areas is a se
 | `FactionPresence` | `factionIds` | Faction ids - only for major plot-relevant faction presence |
 | `NPCLevelRange` | `min`, `max` | Level band for NPCs generated here whose level you don't set explicitly. Use it to keep a low-level village or a high-level dungeon on-theme regardless of party level |
 | `Location` | `entryAreaId` | Only when the location has areas. It must be the location's first area (see Areas); without it the party still arrives in the first area |
+| `Location` | `outdoor` | Where Location has it. `true` for a place open to the sky, `false` for an enclosed one. Decides whether open-air image variants such as day and night apply |
+| `Location` | `imageVariants` | Where Location has it. Only when this place should treat one of the world's image variants differently (see Image Variants) |
 
 ## Never Include
 
@@ -52,6 +54,8 @@ Each area needs:
 - `PlacePaths.placeIds`: Ids of connected Area entities in the same location
 - `Name.name` (optional): Display label only. Paths, story starts, and NPC placement reference the area by its id
 - `SceneImages.establishingShot`: The area's establishing-shot image, `{ crop: { focus: { x, y }, zoom }, imageUrl }`. `crop` (focus x/y and zoom) is required whenever the image object is present; `imageUrl` is optional. When `imageUrl` is absent, the engine generates an image during play and saves it back; an existing image is never regenerated
+
+`Area.outdoor` and `Area.imageVariants` work as on the location, where Area has them. An area without `outdoor` follows its location; set it on an area that differs.
 
 A location's areas are ordered by each area's `Order` component (`order`, ascending). The first is where the party arrives, so give the arrival area the lowest `order`. If you set `Location.entryAreaId`, it must name that same first area; Voyage refuses any other.
 
@@ -75,6 +79,18 @@ Each area is one place a person can stand in and take in at once.
 - **Paths follow physical access.** Link two areas only when a person can walk directly from one to the other: a door, a stair, a gate, a short open stretch. A room reached only through a hall paths only to that hall.
 - **Arrival area first.** Give the lowest `order` to the exterior, entrance, or public space, and order the rest roughly from outside in.
 - **Areas only where scenes split.** Add areas when a scene could plausibly happen in one space and a different scene in another: an exterior and an interior, a public room and a private one, a space a quest or event uses. A place with only one such space needs no areas.
+
+## Image Variants
+
+The world's image variants (`LocationSettings.imageVariants`, see the settings skill) show other versions of a place's image, by time of day or story state. A place needs nothing for them to work. `imageVariants` on a location or area is a record keyed by variant key, only for exceptions:
+
+```typescript
+{ "[variant key]": { mode: "auto" | "manual" | "disabled", imageUrl?: "[Voyage-hosted URL]", promptGuidance?: "[what differs at this place]" } }
+```
+
+- `auto` has the variant drawn from the place's own image, with `promptGuidance` as an extra note
+- `manual` shows `imageUrl` as is, and requires it
+- `disabled` turns the variant off here; the next matching one shows instead
 
 ## Evergreen Descriptions
 

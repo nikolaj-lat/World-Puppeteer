@@ -9,6 +9,21 @@ agent: items
 
 An item is an entity with the `ItemDefinition` component. Work through the World Puppeteer tools (`find`, `get`, `create`, `set`); `describe ItemDefinition` gives the field schema. World item settings (categories, slots, currency) live in the `ItemSettings` world setting (`get world`).
 
+## Where the Fields Go
+
+Most of an item's fields sit either on `ItemDefinition` itself or in companion components on the same entity. `describe ItemDefinition` shows which fields it has in this world; whatever it lacks goes in the companion component, in the same `create`.
+
+| Field | Companion component |
+|-------|---------------------|
+| `name` | `Name.name` |
+| `description` | `Description.text` |
+| `bonuses` | `ItemBonuses.bonuses` |
+| `slot` | `Equipment.slot` |
+| `imageUrl` | `Image.url` |
+| `mediaContent`, `needsMediaGeneration`, `imageFocusX`, `imageFocusY`, `imageZoom` | `ItemImage`, same field names |
+
+`category`, `tier` and `estimatedValue` are always on `ItemDefinition`. `Name` and `Description` are required as components; leave out any other companion component the item has nothing for.
+
 ## Required Fields
 
 | Field | Requirement |
@@ -16,7 +31,7 @@ An item is an entity with the `ItemDefinition` component. Work through the World
 | `name` | Display name. Names may repeat; keep them distinct (currency stacking matches by name) |
 | `category` | Must be in `ItemSettings.itemCategories` (armor, consumable, etc.) |
 | `description` | Brief flavor text describing the item's appearance and nature |
-| `bonuses` | Array of bonuses - use `[]` if item is not equipable |
+| `bonuses` | Array of bonuses. Not equippable: `[]` on `ItemDefinition`, or no `ItemBonuses` component |
 
 ## Conditional Fields
 
@@ -39,18 +54,18 @@ An item is an entity with the `ItemDefinition` component. Work through the World
 
 ### Consumables
 - `category: "Consumable"`, no slot
-- Always `bonuses: []`
+- Never any bonuses
 
 ### Currency
 - `category: "Currency"`, no slot
 - Must match `ItemSettings.currencyName` for stacking
-- Always `bonuses: []`
+- Never any bonuses
 
 ### Readable
 - `category: "Readable"`, no slot
 - Add `"Readable"` to `ItemSettings.itemCategories`; like every category, it must be listed there
 - Include `mediaContent` with the text to display, or `needsMediaGeneration: true` to have the AI write it once a player carries the item
-- Always `bonuses: []`
+- Never any bonuses
 
 ## bonuses Format
 

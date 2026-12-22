@@ -36,7 +36,7 @@ Fill the rest from the entity and leave out what it doesn't have:
 | `npc` | `npcName`, `npcType` (required; the NPC type's name), `gender`, `basicInfo`, `visualDescription`, `portraitPrompt` | `portraitUrl` on the NPC or premade character |
 | `area` | `areaName`, `areaDescription`, `areaPaths`, `locationName`, `locationBasicInfo`, `locationHiddenInfo`, `regionName`, `regionBasicInfo`, `worldBackground`, `imagePrompt` | the area's `SceneImages.establishingShot` |
 | `location` | `locationName`, `locationBasicInfo`, `locationHiddenInfo`, `regionName`, `regionBasicInfo`, `worldBackground`, `imagePrompt` | the location's `SceneImages.establishingShot` |
-| `item` | `itemName` (required), `itemDescription`, `itemCategory`, `itemSlot`, `mediaContent`, `imagePrompt` | `ItemDefinition.imageUrl` |
+| `item` | `itemName` (required), `itemDescription`, `itemCategory`, `itemSlot`, `mediaContent`, `imagePrompt` | `ItemDefinition.imageUrl`, or `Image.url` on the item where `ItemDefinition` lacks it |
 | `region-map` | `regionName`, `regionBasicInfo`, `regionRealm`, `realmBasicInfo`, `regionX`, `regionY`, `regionSize`, `regionLocations`, `allRegions`, `worldBackground`, `imagePrompt` | the region's `SceneImages.map` |
 
 A place's basic info is its `Description.text`, its hidden info its `Secrets.text`; `worldBackground` is `StorySettings.worldBackground`. A `SceneImages` shot is `{ imageUrl, crop: { focus: { x, y }, zoom } }`; focus x/y run 0..100 (50 = centred) and zoom 100..300 (100 = none); use `x: 50, y: 50, zoom: 100` unless the creator wants another framing.
