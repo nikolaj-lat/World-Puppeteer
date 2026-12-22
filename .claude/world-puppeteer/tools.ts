@@ -1216,15 +1216,23 @@ const tools: Record<string, Tool> = {
       const background = (ours.roots.storySettings as Data | undefined)?.worldBackground
       const npcs = Object.entries(ours.entities)
         .filter(([, c]) => c.NPC)
-        .map(([id, { NPC: n }]) =>
-          [
-            `## ${n.name ?? n.properName ?? id} (${id})`,
+        .map(([id, c]) => {
+          const n: Data = {
+            basicInfo: c.Description?.text,
+            hiddenInfo: c.Secrets?.text,
+            visualDescription: c.Appearance?.text,
+            faction: c.NPC.factionId,
+            ...c.Placement,
+            ...c.NPC
+          }
+          return [
+            `## ${n.name ?? nameOf(c) ?? id} (${id})`,
             ...['type', 'faction', 'currentLocation'].filter((k) => n[k]).map((k) => `${k}: ${named(n[k])}`),
             ...['gender', 'personality', 'basicInfo', 'hiddenInfo', 'visualDescription']
               .filter((k) => n[k])
               .map((k) => `${k}: ${Array.isArray(n[k]) ? (n[k] as string[]).join(', ') : n[k]}`)
           ].join('\n')
-        )
+        })
       return [background ? `# World background\n${background}` : '', ...npcs].filter(Boolean).join('\n\n')
     }
   }

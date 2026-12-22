@@ -1,6 +1,32 @@
 # NPCs Reference
 
-Complete documentation for the `NPC` component. Field types come from `describe NPC`; references hold entity ids.
+Complete documentation for the `NPC` component and the companion components that can carry an NPC's name, texts, placement, stats, portrait and voice. Field types come from `describe NPC` and `describe <Component>`; references hold entity ids.
+
+## Where Each Field Lives
+
+| On `NPC` | Or in a companion component |
+|----------|-----------------------------|
+| `name` | `Name.name` |
+| `basicInfo` | `Description.text` |
+| `hiddenInfo` | `Secrets.text` |
+| `visualDescription` | `Appearance.text` |
+| `portraitUrl` | `Image.url` |
+| `portraits`, `portraitFocusX`, `portraitFocusY`, `portraitZoom` | `Portrait`, same field names |
+| `currentLocation`, `currentArea` | `Placement`, same field names |
+| `level` | `Level.level` |
+| `hpMax`, `hpCurrent` | `Health`, same field names |
+| `tier`, `healthMultiplier` | `NPCScaling`, same field names |
+| `successBonus`, `damageModifier`, `damageReductionModifier` | `CombatModifiers`, same field names |
+| `vulnerabilities`, `resistances`, `immunities` | `DamageAffinities`, same field names |
+| `abilities` | `SimpleAbilities.abilities` |
+| `initialRelationship` | `RelationshipDefaults.initialRelationship` |
+| `initialKnown` | `Discovery.initialKnown` |
+| `detailType` | `DetailGeneration.detailType` |
+| `voiceTag`, `worldVoiceId` | `Voice`, same field names |
+
+All of them sit on the NPC's own entity. `describe NPC` shows which fields it has in a world; a field it lacks belongs in the companion component, and the database refuses it on `NPC`. `type`, `properName`, `gender` and `personality` are always on `NPC`, and so is the faction, as `faction` or `factionId`. `Name` is required where `NPC` lacks `name`; the other companion components are optional, and an absent one means the same as its fields omitted. Sections below use the plain field names wherever they live.
+
+`Discovery.hidden` and `DetailGeneration.complexityType` belong to locations: Voyage refuses a save that sets either on an NPC.
 
 ## Fields
 
@@ -11,7 +37,7 @@ Complete documentation for the `NPC` component. Field types come from `describe 
 | `currentLocation` | ✅ | Location id. Omitted means off-stage until placed (e.g. by an npc-placement trigger effect) |
 | `currentArea` | ✅ | Area id within the location. Omitted means "somewhere in this location": the NPC can appear in any area there. Set an area only to pin the NPC to it |
 | `gender` | ✅ | Gender, free text |
-| `faction` | ✅ | Faction id |
+| `faction` / `factionId` | ✅ | Faction id |
 | `initialRelationship` | ✅ | Starting attitude toward the player, -100..100; 0 is genuinely Neutral. Omit to let the AI initialize it on the NPC's first turn in the scene (see Relationship below) |
 | `basicInfo` | ✅ | Immediately available info |
 | `hiddenInfo` | ✅ | Info revealed via interaction |
@@ -181,6 +207,6 @@ Reads `basicInfo` and generates: personality, hiddenInfo, faction, abilities, de
 |-------|------------|
 | `type` | NPCType id |
 | `currentLocation`, `currentArea` | Location id, Area id |
-| `faction` | Faction id |
+| `faction` / `factionId` | Faction id |
 | `vulnerabilities`, `resistances`, `immunities` | `CombatSettings.damageTypes` (world setting); merged with the NPC type's lists from its `DamageAffinities` |
 | `worldVoiceId` | WorldVoice id |

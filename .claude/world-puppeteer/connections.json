@@ -129,9 +129,12 @@
     "NPC.currentArea": ["is in the area", "is the area of"],
     "NPC.currentLocation": ["is at the location", "is the location of"],
     "NPC.faction": ["belongs to the faction", "has as member"],
+    "NPC.factionId": ["belongs to the faction", "has as member"],
     "NPC.type": ["is of the NPC type", "is the type of"],
     "NPC.worldVoiceId": ["speaks with the voice", "is the voice of"],
     "NPCCapability.factionId": ["belongs to the faction", "has as member"],
+    "Placement.currentArea": ["is in the area", "is the area of"],
+    "Placement.currentLocation": ["is at the location", "is the location of"],
     "PlacePaths.placeIds": ["has a path to", "is reached by a path from"],
     "PremadeCharacter.replacesNpc": ["replaces the NPC", "is replaced by the premade character"],
     "PremadeCharacter.traits": ["has the trait", "is a trait of the premade character"],
@@ -502,6 +505,7 @@
       "quest-accept": ["makes the party accept the quest", "is accepted through"],
       "quest-init": ["makes available the quest", "is made available by"],
       "quest-plan": ["reserves as planned the quest", "is reserved as planned by"]
-    }
+    },
+    "Voice.worldVoiceId": ["speaks with the voice", "is the voice of"]
   }
 }
