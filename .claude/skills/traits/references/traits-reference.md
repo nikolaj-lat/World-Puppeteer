@@ -1,40 +1,40 @@
 # Traits Reference
 
-Complete documentation for the `Trait` and `TraitCategory` components and the companion components that can carry a trait's name, description, starting items and damage lists. Field types come from `describe Trait`, `describe TraitCategory`, `describe Name`, `describe Description`, `describe StartingItems` and `describe DamageAffinities`; references hold entity ids.
+Complete documentation for the `Trait` and `TraitCategory` components and the companion components that carry a trait's name, description, starting items and damage lists. Field types come from `describe Trait`, `describe TraitCategory`, `describe Name`, `describe Description`, `describe StartingItems` and `describe DamageAffinities`; references hold entity ids.
 
 ## Where Each Field Lives
 
-| Field | On `Trait` | Or in a companion component |
-|-------|------------|-----------------------------|
-| Name | `Trait.name` | `Name.name` |
-| Description | `Trait.description` | `Description.text` |
-| Starting items | `Trait.startingItems` | `StartingItems.items` |
-| Damage lists | `Trait.vulnerabilities`, `.resistances`, `.immunities` | `DamageAffinities.vulnerabilities`, `.resistances`, `.immunities` |
+| Field | Component |
+|-------|-----------|
+| Name | `Name.name` |
+| Description | `Description.text` |
+| Starting items | `StartingItems.items` |
+| Damage lists | `DamageAffinities.vulnerabilities`, `.resistances`, `.immunities` |
 
-All of them sit on the trait's own entity. `describe Trait` shows which fields the trait component has in a world; a field it lacks belongs in the companion component, and the database refuses it on `Trait`. A trait category's name and description are always in `Name` and `Description`.
+All of them sit on the trait's own entity. `Name` and `Description` are required on a trait; `StartingItems` and `DamageAffinities` are optional. A trait category's name and description are in `Name` and `Description` too.
 
 ## Trait Fields
 
 | Field | | Notes |
 |-------|---|-------|
-| `name` / `Name.name` | ✅ | Display name. Other records reference the trait by its id |
-| `description` / `Description.text` | ✅ | Player-facing description shown during selection. Shares one length budget with `traitNarrativeEffects` (see below) |
+| `Name.name` | ✅ | Display name. Other records reference the trait by its id |
+| `Description.text` | ✅ | Player-facing description shown during selection. Shares one length budget with `traitNarrativeEffects` (see below) |
 | `traitNarrativeEffects` | ✅ | AI narrator's primary reference for trait effects |
 | `attributes` | ✅ | Additive attribute modifiers: `attribute` (name from `AttributeSettings.attributeNames`) + `modifier` |
 | `skills` | ✅ | Additive skill level modifiers: `skill` (Skill id) + `modifier` |
 | `resources` | ✅ | Additive resource max modifiers: `resource` (Resource id) + `modifier` |
-| `startingItems` / `StartingItems.items` | ✅ | Items granted on permanent trait acquisition (not via triggers): `item` (ItemDefinition id) + `quantity`. At character creation, a negative quantity removes that many of the item (useful for traits/backgrounds that take away default gear); level-up picks skip it. 0 is a no-op. Required on `Trait` (can be empty []); the `StartingItems` component is optional and can be left off a trait that grants none |
+| `StartingItems.items` | ✅ | Items granted on permanent trait acquisition (not via triggers): `item` (ItemDefinition id) + `quantity`. At character creation, a negative quantity removes that many of the item (useful for traits/backgrounds that take away default gear); level-up picks skip it. 0 is a no-op |
 | `abilities` | ✅ | Ability ids unlocked (deduplicated if multiple sources) |
 | `requirements` | ✅ | Prerequisites for level-up trait picks (can be empty []) |
 | `unlockedBy` | ✅ | Prerequisites (OR logic): Trait or StoryStart ids |
 | `excludedBy` | ✅ | Conflicts: Trait or StoryStart ids |
-| `vulnerabilities` | ✅ | Damage types that deal 1.5x damage to the player (can be empty []) |
-| `resistances` | ✅ | Damage types that deal 0.5x damage to the player (can be empty []) |
-| `immunities` | ✅ | Damage types that deal 0x damage to the player (can be empty []) |
+| `DamageAffinities.vulnerabilities` | ✅ | Damage types that deal 1.5x damage to the player |
+| `DamageAffinities.resistances` | ✅ | Damage types that deal 0.5x damage to the player |
+| `DamageAffinities.immunities` | ✅ | Damage types that deal 0x damage to the player |
 
-The three damage lists are optional, on `Trait` and in `DamageAffinities` alike; `DamageAffinities` itself is optional and can be left off a trait with no damage modifiers.
+Each of the three damage lists is optional.
 
-**Shared text budget:** the description and `traitNarrativeEffects` count against one length budget together, whether the description is `Trait.description` or `Description.text`. The database reports when the pair runs over.
+**Shared text budget:** `Description.text` and `traitNarrativeEffects` count against one length budget together. The database reports when the pair runs over.
 
 ### Legend
 
@@ -63,7 +63,7 @@ Same format as ability requirements. A requirement is one of two shapes. Most ty
 
 ## Damage Modifiers (vulnerabilities, resistances, immunities)
 
-These fields (on `Trait` or in its `DamageAffinities`) give the **player character** typed-damage modifiers in combat, the same way NPC types give them to NPCs:
+The trait's `DamageAffinities` give the **player character** typed-damage modifiers in combat, the same way NPC types give them to NPCs:
 
 | Modifier | Multiplier | Effect |
 |----------|------------|--------|
@@ -176,13 +176,13 @@ A trigger-granted trait applies its attribute/skill/resource modifiers and abili
 | `attributes[].attribute` | `AttributeSettings.attributeNames` (world setting) |
 | `skills[].skill` | Skill id |
 | `resources[].resource` | Resource id |
-| `startingItems[].item` / `StartingItems.items[].item` | ItemDefinition id |
+| `StartingItems.items[].item` | ItemDefinition id |
 | `abilities[]` | Ability id |
 | `requirements[].variable` (resource) | Resource id |
 | `requirements[].variable` (attribute) | `AttributeSettings.attributeNames` (world setting) |
 | `requirements[].variable` (skill) | Skill id |
 | `requirements[].variable` (trait) | Trait id |
-| `vulnerabilities[]`, `resistances[]`, `immunities[]` (on `Trait` or `DamageAffinities`) | `CombatSettings.damageTypes` (world setting) |
+| `DamageAffinities.vulnerabilities[]`, `.resistances[]`, `.immunities[]` | `CombatSettings.damageTypes` (world setting) |
 | `unlockedBy[]`, `excludedBy[]` | Trait or StoryStart id |
 | TraitCategory `traits[]`, `subcategories[].traits[]` | Trait id |
 | `ProgressionSettings.levelUpTraitPool` (world setting) | Trait id |

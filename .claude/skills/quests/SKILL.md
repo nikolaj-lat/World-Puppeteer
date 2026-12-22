@@ -28,9 +28,7 @@ A quest's name is the `Name` component (`name`) on the same entity, in the same 
 |-------|-----------------|
 | `completionCondition` | When the quest should complete off story matching or a narrative event: `{ "type": "story", "query": "[what done looks like]" }` or `{ "type": "narrative-event-completed", "eventId": "[NarrativeEvent id]" }`. Omit for trigger-driven quests that complete only through explicit `quest-progress` / `quest-complete` effects |
 | `status` | When the quest should start the story as `planned`, `available`, or `accepted` instead of the default `hidden` |
-| `destination` | Where Quest has it. Where the quest takes place; see Quest Destination. Omitted counts as `{ "kind": "tracking" }` |
-| `spatialRelationship` | Where Quest has it. Required when `detailType: 'basic'` - defines where quest takes place |
-| `questLocation` | Where Quest has it. For `detailed` quests with a specific location - the Location's id (`find Location`). Omit for a locationless detailed quest that starts directly in objective mode |
+| `destination` | Where the quest takes place; see Quest Destination. Omitted counts as `{ "kind": "tracking" }` |
 | `objectives` | Only when the quest has an authored objective ladder, revealed/completed via trigger effects. `{ "[Objective id]": true }` per objective, in ladder order |
 | `activeObjectiveId` | Only to point at one of its objectives authored with status `active` (its id) |
 | `nextStep` | Only for initial guidance - normally managed by objective and next-step trigger effects |
@@ -44,21 +42,6 @@ Omit these fields (engine-managed):
 The quest giver is engine-assigned when the AI generates or details a quest. Name the giver in `questSource` and introduce them in `questDesignBrief`.
 
 ## detailType Selection
-
-A quest has either `destination` or `questLocation`/`spatialRelationship`; `describe Quest` shows which.
-
-### With `questLocation` and `spatialRelationship`
-
-| Type | Use When | Location Handling |
-|------|----------|-------------------|
-| `basic` | Quest location should be AI-generated | Uses `spatialRelationship` to generate dynamically |
-| `detailed` | Quest has a specific predefined location | Uses the Location referenced by `questLocation` |
-
-Use `detailed` for hand-crafted narrative quests. Use `basic` for procedural or emergent quests.
-
-A `basic` quest whose `questLocation` is blank counts as "already at the location" and advances straight to objectives instead of waiting for travel. A `detailed` quest without a `questLocation` skips travel the same way: it starts directly in objective mode with its `mainObjective` as the current step, and no location is revealed on accept.
-
-### With `destination`
 
 `detailType` follows the destination; the database refuses any other pairing:
 
@@ -83,18 +66,6 @@ Offering or accepting a quest reveals its `existing` location when it starts hid
 ## Gating Travel to Quest Locations
 
 Travel to a quest location is treated as simple by default. The narrator only makes it **impossible** when the destination's text explicitly establishes a lock: a boss guarding it, sealed access, a required access item, or authority clearance. A destination that is merely unestablished or dangerous costs at most a skill check. If a quest is meant to gate an area, write the lock into the location or area text (and the quest's `questDesignBrief`) rather than relying on the quest alone.
-
-## spatialRelationship Values
-
-`basic` quests only - defines where the AI generates the quest location:
-
-| Value | Description |
-|-------|-------------|
-| `existingLocalArea` | Current location, existing area |
-| `newLocalArea` | Current location, new area created |
-| `nearbyNewLocation` | New location generated nearby |
-| `distantNewLocation` | New location generated far away |
-| `existingLocationNewAreas` | Existing location, new areas added |
 
 ## mainObjective Format
 

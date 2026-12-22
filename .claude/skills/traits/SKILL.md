@@ -11,7 +11,7 @@ Create and edit entities with the `Trait` and `TraitCategory` components through
 
 ## Where the Fields Go
 
-A trait's name, description, starting items and damage lists sit either on `Trait` itself or in companion components on the same entity: the name in `Name` (`name`), the description in `Description` (`text`), starting items in `StartingItems` (`items`), the damage lists in `DamageAffinities`. `describe Trait` shows which fields the trait component has in this world; whatever it lacks goes in the companion component, in the same `create`. A trait category's name and description are always in `Name` and `Description`.
+A trait's name, description, starting items and damage lists sit in companion components on the same entity, set in the same `create`: the name in `Name` (`name`), the description in `Description` (`text`), starting items in `StartingItems` (`items`), the damage lists in `DamageAffinities`. `Name` and `Description` are required. A trait category's name and description are in `Name` and `Description` too.
 
 ## Trait Categories
 
@@ -36,13 +36,12 @@ Category selection at character creation ignores `requirements` (level-up picks 
 
 | Field | Requirement |
 |-------|-------------|
-| `name` (or `Name.name`) | Display name. Other records reference the trait by its id |
-| `description` (or `Description.text`) | What the trait is — shown to players at character creation (full paragraph) |
+| `Name.name` | Display name. Other records reference the trait by its id |
+| `Description.text` | What the trait is — shown to players at character creation (full paragraph) |
 | `traitNarrativeEffects` | The narrator's reference for portraying the trait. Usually the same as the description; elaborate further or add hidden aspects the player shouldn't see |
 | `attributes` | Array of attribute modifiers (can be empty `[]`) |
 | `skills` | Array of skill modifiers (can be empty `[]`) |
 | `resources` | Array of resource modifiers (can be empty `[]`) |
-| `startingItems` | Where `Trait` has it: array of items granted (can be empty `[]`). Otherwise see `StartingItems` under Conditional Fields |
 | `abilities` | Ability ids granted (can be empty `[]`) |
 | `requirements` | Array of requirement objects (can be empty `[]`). Only gates level-up trait picks — ignored at character creation |
 | `unlockedBy` | Prerequisites (OR logic): Trait or StoryStart ids. Affects level-up picks and character creation (see Trait Dependencies) |
@@ -50,7 +49,7 @@ Category selection at character creation ignores `requirements` (level-up picks 
 
 ## description and traitNarrativeEffects
 
-The description is `description` where `Trait` has one, otherwise `Description.text`. Either way it shares one length budget with `traitNarrativeEffects`: the two together have to fit, and the database says when they don't. Trim whichever text matters less to the player or narrator.
+The description (`Description.text`) shares one length budget with `traitNarrativeEffects`: the two together have to fit, and the database says when they don't. Trim whichever text matters less to the player or narrator.
 
 For **non-species traits**:
 - By default, the description and `traitNarrativeEffects` carry the **same content** — write both as full paragraphs.
@@ -66,10 +65,10 @@ For **species traits**, see the Species Traits section below.
 | `attributes` (non-empty) | Class/background traits that affect core stats |
 | `skills` (non-empty) | Traits that grant expertise or training |
 | `resources` (non-empty) | Traits that affect resource pools |
-| `startingItems` (non-empty), or `StartingItems.items` where `Trait` has no `startingItems` | Class/background traits with signature equipment. Leave the `StartingItems` component off a trait that grants none |
+| `StartingItems.items` | Class/background traits with signature equipment. Leave the component off a trait that grants none |
 | `abilities` (non-empty) | Traits that unlock special perks or powers |
 | `requirements` (non-empty) | Traits in the level-up pool that should be gated behind stats, skills, other traits, or character level |
-| `vulnerabilities` / `resistances` / `immunities` (on `Trait`, or in `DamageAffinities` where `Trait` lacks them) | Traits that should change how much typed damage the player takes in combat. Values must match the world's `CombatSettings.damageTypes`. In `DamageAffinities`, leave out an empty list, and leave the component off when all three are empty |
+| `DamageAffinities.vulnerabilities` / `.resistances` / `.immunities` | Traits that should change how much typed damage the player takes in combat. Values must match the world's `CombatSettings.damageTypes`. Leave out an empty list, and leave the component off when all three are empty |
 
 ## Level-Up Trait Picks
 
@@ -107,9 +106,9 @@ Every trait within a single traitCategory should be roughly equal.
 - The `isHealth` resource should be set at roughly 100.
 - Attributes should be at an average of 12, ranging from 0-20.
 
-## startingItems Format
+## StartingItems Format
 
-Starting items go in `startingItems` where `Trait` has it, otherwise in `StartingItems.items`. Each entry is `item` (an ItemDefinition id) and `quantity`.
+Each entry of `StartingItems.items` is `item` (an ItemDefinition id) and `quantity`.
 
 ## requirements Format
 
@@ -128,7 +127,7 @@ Array of prerequisite checks. All must be met for the trait to appear as a level
 When creating a trait that represents a **species** (playable race):
 
 1. Must have corresponding NPCType and WorldLore entities
-2. The description (`description` or `Description.text`) contains lore paragraphs + skill blocks separated by `\n\n`
+2. The description (`Description.text`) contains lore paragraphs + skill blocks separated by `\n\n`
 3. The `traitNarrativeEffects` contains lore paragraphs only (no skills)
 4. Lore paragraphs are identical across the NPC type's description, the trait's description, and the trait's `traitNarrativeEffects`
 5. Must include exactly **3 skills** that work as both player skills AND NPC abilities

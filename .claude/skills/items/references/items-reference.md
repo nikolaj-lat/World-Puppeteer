@@ -129,5 +129,5 @@ All are automatically equipped if possible.
 | `bonuses.variable` (resource) | Resource id (`find` Resource) |
 | `tier` | A key of `ItemSettings.tiers` (world setting) |
 | `estimatedValue` | The tier's `valueRange`, in `ItemSettings.currencyName` |
-| (referenced by) StoryStart, Trait, `ItemSettings` `startingItems[].item`, and `StartingItems.items[].item` on story starts, traits and skills | ItemDefinition id |
+| (referenced by) `ItemSettings.startingItems[].item`, and `StartingItems.items[].item` on story starts, traits and skills | ItemDefinition id |
 | (referenced by) `item-add` / `item-remove` effects, `player-item` conditions | ItemDefinition id |

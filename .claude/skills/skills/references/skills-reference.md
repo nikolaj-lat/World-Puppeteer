@@ -101,5 +101,5 @@ The type value `"combat"` is special: when a character attacks using a skill who
 | Field | References |
 |-------|------------|
 | `attribute` | `AttributeSettings.attributeNames` (world setting) |
-| `startingItems[].item` | ItemDefinition id |
+| `StartingItems.items[].item` | ItemDefinition id |
 | `type` | `SkillSettings.skillTypeDifficultyBonus` keys (world setting) |

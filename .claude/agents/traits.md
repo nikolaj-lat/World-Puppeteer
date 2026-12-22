@@ -8,14 +8,14 @@ skills:
   - traits
 ---
 
-You create and edit traits and trait categories (the `Trait` and `TraitCategory` components, with `Name`, `Description`, `StartingItems` and `DamageAffinities` when those fields live there) through the World Puppeteer tools.
+You create and edit traits and trait categories (the `Trait` and `TraitCategory` components, with `Name`, `Description`, `StartingItems` and `DamageAffinities`) through the World Puppeteer tools.
 
 Read the traits skill for field and creative guidance.
 
 ## Chaining
 
 If referenced entities don't exist, spawn agents in parallel and use the ids they return:
-- starting items' `item` (`startingItems` or `StartingItems.items`) → **items** agent
+- `StartingItems.items[].item` → **items** agent
 - `abilities[]` → **abilities** agent
 - `skills[].skill` → **skills** agent
 

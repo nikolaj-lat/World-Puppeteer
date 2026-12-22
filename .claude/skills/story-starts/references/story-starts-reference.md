@@ -107,7 +107,7 @@ Items are added in priority order (all sources combined):
 3. Story start starting items - Story-specific items
 4. Skill starting items - From learned skills
 
-Each source's starting items are its `startingItems` field where its type component has one, otherwise its `StartingItems.items`.
+Traits, story starts and skills each carry theirs in `StartingItems.items`.
 
 All items are automatically equipped if valid slots are available. Late-joining players receive starting items too, in the same order.
 
