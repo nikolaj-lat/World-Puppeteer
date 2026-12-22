@@ -38,7 +38,7 @@ import {
   worldPath,
   worldSlugs
 } from './db.ts'
-import { ENVS, type Env, type Field, plain, refText, type Type } from './model.ts'
+import { ENVS, type Env, type Field, plain, refText, type Type, wrapped } from './model.ts'
 import { DEFAULTS, overview, read as readThrough, search } from './reading.ts'
 import {
   api,
@@ -164,7 +164,9 @@ function settle(w: World) {
   const synced = JSON.parse(readFileSync(basePath(w), 'utf8')) as Surface
   const rows = new Map(latest(w).map((r) => [`${r.entity} ${r.component}`, r.data]))
   const same = [...leftovers(w).values()].flat().filter(({ id, component, path }) => {
-    const before = id === WORLD_ID ? synced.roots[component[0].toLowerCase() + component.slice(1)] : synced.entities[id]?.[component]
+    const c = w.components.find((c) => c.name === component)
+    const root = synced.roots[component[0].toLowerCase() + component.slice(1)]
+    const before = id !== WORLD_ID ? synced.entities[id]?.[component] : c && wrapped(c) ? { value: root } : root
     return canonical(valueAt(before, path)) === canonical(valueAt(JSON.parse(rows.get(`${id} ${component}`) as string), path))
   })
   if (same.length) change(w, 'pull', "old fields Voyage's copy replaces", [], same)
