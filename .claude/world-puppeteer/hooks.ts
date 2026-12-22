@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { activeSlug, openWorld, settings, worldSlugs } from './db.ts'
+import { activeSlug, alike, leftoverLines, openWorld, settings, worldSlugs } from './db.ts'
 import { SECRETS } from './voyage.ts'
 
 const CLAUDE = join(import.meta.dirname, '..')
@@ -44,8 +44,12 @@ const hooks: Record<string, () => void> = {
     const active = activeSlug()
     if (active) {
       const world = openWorld(active)
-      for (const line of world.dropped) lines.push(`Didn't fit the schema, kept in history: ${line}`)
-      for (const line of world.leftOut) lines.push(`Fields ${world.env} doesn't have, kept in history and on Voyage: ${line}`)
+      const left = leftoverLines(world)
+      for (const line of alike(world.dropped)) lines.push(`Didn't fit the schema, kept in history: ${line}`)
+      if (left.length)
+        lines.push(
+          `Values with no place in ${world.env}'s current format, kept in history:\n${left.join('\n')}\nTell the creator, then put each where the format keeps it now, or let it go, with refit.`
+        )
       for (const line of world.refused) lines.push(`The creator's hand edit to a view was refused: ${line}`)
       if (settings(active).mod)
         lines.push(

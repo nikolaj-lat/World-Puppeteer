@@ -482,6 +482,7 @@ export function known(t: Type, v: unknown, unknown: string[] = [], path: string[
 }
 
 export function withUnknown(t: Type, prev: unknown, next: unknown): unknown {
+  if (t.kind === 'variants' && plain(prev) && plain(next) && prev.type !== next.type) return next
   if ((t.kind === 'object' || t.kind === 'variants') && plain(prev) && plain(next)) {
     const fields = fieldsFor(t, next)
     const out: Record<string, unknown> = { ...next }
