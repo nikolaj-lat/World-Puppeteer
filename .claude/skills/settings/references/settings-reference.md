@@ -54,6 +54,28 @@ Every settings group is its own component on the entity `world` (`get world`, `s
 | `newRegionGenerationEnabled` | ✅ | Whether the engine pre-generates adjacent regions as players approach boundaries (default: true). Set false to keep the world bounded to predefined regions only |
 | `encountersEnabled` | ✅ | Whether random wilderness encounters can interrupt travel between locations (default: false) |
 | `regionMapBorderFeatheringEnabled` | ✅ | Whether region map images use the feathered border and rounded frame treatment (default: false) |
+| `imageVariants` | ✅ | Where LocationSettings has it. Alternate versions of location and area art, in priority order. See Image Variants |
+
+### Image Variants
+
+At most 12 entries. The first variant in the list that matches is shown; when none does, the base image is. The built-in `night` (evening, night, midnight) and `day` (dawn to afternoon) come after the listed ones, unless an entry with that key replaces them.
+
+| Field | | Notes |
+|-------|---|-------|
+| `key` | ✅ | Lowercase letters, digits, `-` and `_`, starting with a letter or digit; unique. `none` is reserved |
+| `name` | ✅ | Display name. Stands in for `promptGuidance` when a variant other than day and night has none |
+| `enabled` | ⚠️ | Default `true` |
+| `scope` | ⚠️ | `outdoor` (default) skips places whose `outdoor` is `false`; `all` applies everywhere |
+| `match` | ⚠️ | `all` (default) or `any` of the rules. The whole `timeOfDay` list counts as one rule |
+| `timeOfDay` | ✅ | Times the variant matches, each at most once |
+| `conditions` | ✅ | At most 8 conditions in the trigger format (see below) |
+| `description` | ✅ | What must be true in the story. The narrator judges it each turn; enough on its own, whatever the rules say. At most 6 enabled variants may have one |
+| `promptGuidance` | ✅ | How the image differs from the base art |
+| `autoGenerate` | ⚠️ | Default `true`. `false` limits the variant to places with a `manual` image |
+
+**Conditions:** `game-tick`, `day`, `time-of-day`, `party-realm`, `party-region`, `party-location`, `party-area`, `story-start`, `quest-status`, `narrative-event-status`, `read-string`, `read-number`, `read-boolean`, `read-array`. Voyage refuses every other type and the `regex` operator, since a variant reads the shared world and not the story text, an NPC or one player.
+
+**Showing and drawing:** a `location-image-variant-set` trigger effect wins over every rule until `location-image-variant-clear`. A place can override each variant (see the locations reference). New versions are drawn only when the game's host has turned that on, and for `outdoor` variants only at places marked `outdoor: true` or with the variant set to `auto`; versions that already exist, and `manual` images, show to everyone. The built-in day and night skip a location whose image a trigger changes with `location-image`, unless they have guidance.
 
 ## ItemSettings
 
@@ -455,6 +477,8 @@ Leveling stops at `maxCharacterLevel`.
 | `CombatSettings.defaultTierId` | An `abilityTiers[].id` in the same component |
 | `ItemSettings.tiers` keys | Named by `ItemDefinition.tier` |
 | `ItemSettings.tiers[].bonusPolicy.allowedBonuses[].variable` | `Resource` id, `Skill` id, `AttributeSettings.attributeNames` entry, or `damage` / `armor` |
+| `LocationSettings.imageVariants[].key` | Named by `Location.imageVariants` and `Area.imageVariants` keys and the `location-image-variant-set` trigger effect |
+| `LocationSettings.imageVariants[].conditions` | `Realm`, `Region`, `Location`, `Area`, `StoryStart`, `Quest` and `NarrativeEvent` ids |
 | `WorldVoice` ids | Referenced by `NPC.worldVoiceId` and `PremadeCharacter.worldVoiceId` |
 | `SuccessLevelSettings.tiers[].name` | Named by `action-success-level` trigger conditions (`TriggerDefinition`) |
 | `SuccessLevelSettings.firstSuccessfulTierId` | A `tiers[].id` in the same component |

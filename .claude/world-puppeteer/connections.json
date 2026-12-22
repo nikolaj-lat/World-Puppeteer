@@ -54,6 +54,19 @@
     },
     "Location.entryAreaId": ["is entered through the area", "is the entry area of"],
     "Location.parentRegion": ["is in the region", "contains the location"],
+    "LocationSettings.imageVariants.conditions.eventId": {
+      "narrative-event-status": ["ties an image variant to the status of the narrative event", "decides an image variant, as set in"]
+    },
+    "LocationSettings.imageVariants.conditions.questId": {
+      "quest-status": ["ties an image variant to the status of the quest", "decides an image variant, as set in"]
+    },
+    "LocationSettings.imageVariants.conditions.value": {
+      "party-area": ["ties an image variant to the party being in", "decides an image variant, as set in"],
+      "party-location": ["ties an image variant to the party being in", "decides an image variant, as set in"],
+      "party-realm": ["ties an image variant to the party being in", "decides an image variant, as set in"],
+      "party-region": ["ties an image variant to the party being in", "decides an image variant, as set in"],
+      "story-start": ["ties an image variant to the story start", "decides an image variant, as set in"]
+    },
     "NarrativeEvent.onCompleteEffects.area": {
       "location-image": ["changes the image of", "has its image changed by"],
       "npc-placement": ["moves an NPC to", "has an NPC moved to it by"]

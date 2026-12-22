@@ -8,6 +8,8 @@ Complete documentation for location and area entities. A location is an entity w
 |-----------|-------|---|-------|
 | `Location` | `parentRegion` | ✅ | Id of the containing Region entity. Voyage warns about a location without one |
 | `Location` | `entryAreaId` | ✅ | Id of the area where the party arrives. Must be a direct child Area of this location and its first area by `Order`; Voyage refuses any other. Without it the party arrives in the first area |
+| `Location` | `outdoor` | ✅ | Where Location has it. Whether the place is open to the sky. `false` skips image variants scoped to outdoor places. Unset, those variants only show art that already exists; `true` also lets new versions be made |
+| `Location` | `imageVariants` | ✅ | Where Location has it. This place's choices for the world's image variants (see Image Variants) |
 | `Place` | | ✅ | Empty marker (`{}`). Every realm, region, location and area holds it, with exactly one of those role components, `Name`, `Description` and a `Transform` |
 | `Name` | `name` | ✅ | Display name. Names may repeat; references use the entity id |
 | `Description` | `text` | ✅ | Description of the location |
@@ -33,6 +35,18 @@ Other collider, camera, label and mesh components are managed by the game; Voyag
 | `crop` | ✅ | `{ focus: { x, y }, zoom }`. Required whenever the image object is present. focus x/y run 0..100 (50 = centered, the default); zoom runs 100..300 (100 = no zoom, the default). Out-of-range values are clamped |
 | `imageUrl` | ✅ | Image URL. Optional; generated during play when absent |
 
+### Image Variants
+
+A record keyed by variant key: one from `LocationSettings.imageVariants`, or the built-in `day` and `night`. A key that names no variant is ignored, with a warning. A variant without an entry follows the world's settings.
+
+| Field | | Notes |
+|-------|---|-------|
+| `mode` | ✅ | `auto` \| `manual` \| `disabled`. `auto` draws the variant from the place's image. `manual` shows `imageUrl`. `disabled` lets the next matching variant, or the base image, show. Unset, an entry with an `imageUrl` counts as `manual` |
+| `imageUrl` | ✅ | The image shown for `manual`, which requires it. Must be hosted by Voyage |
+| `promptGuidance` | ✅ | Added to the variant's own guidance when this place's version is drawn |
+
+An entry with a `mode` applies even where the variant's scope would skip the place.
+
 ### Legend
 
 - ✅ **Predefine-able**: Can be set in config, preserved via spread
@@ -56,6 +70,8 @@ Each area is its own entity with the `Area` component, pointing at exactly one L
 | Component | Field | | Notes |
 |-----------|-------|---|-------|
 | `Area` | `parentLocation` | ✅ | Id of the Location the area belongs to |
+| `Area` | `outdoor` | ✅ | Where Area has it. As on the location; unset, the area follows its location |
+| `Area` | `imageVariants` | ✅ | Where Area has it. As on the location, for the area's own image |
 | `Place` | | ✅ | Empty marker (`{}`), as on the location |
 | `Name` | `name` | ✅ | Optional display label. Paths, story starts, and NPC placement reference the area by its id |
 | `Description` | `text` | ✅ | Brief description of the area |
@@ -126,4 +142,5 @@ Generates: areas (with `PlacePaths`), `Secrets.text`, `VisualTags`; then sets `d
 | `FactionPresence.factionIds` | Faction ids (`find` Faction) |
 | `Area.parentLocation` | Location id |
 | `PlacePaths.placeIds` | Area ids in the same location |
+| `Location.imageVariants`, `Area.imageVariants` keys | `key` of a `LocationSettings.imageVariants` entry, `day` or `night` |
 | (referenced by) `location-hidden`, `location-move`, `location-image` effects | Location id; `location-image` also targets Area ids |

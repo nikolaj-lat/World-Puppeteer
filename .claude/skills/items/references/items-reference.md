@@ -1,24 +1,38 @@
 # Items Reference
 
-Complete documentation for the `ItemDefinition` component. `describe ItemDefinition` gives the exact field schema.
+Complete documentation for the `ItemDefinition` component and the companion components that can carry an item's name, description, bonuses, slot and image. Field types come from `describe ItemDefinition`, `describe Name`, `describe Description`, `describe ItemBonuses`, `describe Equipment`, `describe Image` and `describe ItemImage`.
 
-## ItemDefinition Fields
+## Where Each Field Lives
+
+| Field | On `ItemDefinition` | Or in a companion component |
+|-------|---------------------|-----------------------------|
+| Name | `ItemDefinition.name` | `Name.name` |
+| Description | `ItemDefinition.description` | `Description.text` |
+| Bonuses | `ItemDefinition.bonuses` | `ItemBonuses.bonuses` |
+| Slot | `ItemDefinition.slot` | `Equipment.slot` |
+| Image | `ItemDefinition.imageUrl` | `Image.url` |
+| Image crop | `ItemDefinition.imageFocusX`, `.imageFocusY`, `.imageZoom` | `ItemImage.imageFocusX`, `.imageFocusY`, `.imageZoom` |
+| Readable text | `ItemDefinition.mediaContent`, `.needsMediaGeneration` | `ItemImage.mediaContent`, `.needsMediaGeneration` |
+
+All of them sit on the item's own entity. `describe ItemDefinition` shows which fields it has in a world; a field it lacks belongs in the companion component, and the database refuses it on `ItemDefinition`. `category`, `tier` and `estimatedValue` are always on `ItemDefinition`. As components, `Name` and `Description` are required and the others are optional: an absent one means no bonuses, no slot or no image.
+
+## Item Fields
 
 | Field | | Notes |
 |-------|---|-------|
-| `name` | ✅ | Item name. Names may repeat; references use the entity id |
+| `name` / `Name.name` | ✅ | Item name. Names may repeat; references use the entity id |
 | `category` | ✅ | Must be in `ItemSettings.itemCategories` |
-| `description` | ✅ | Flavor text describing the item |
-| `bonuses` | ✅ | Stat bonuses, can be empty `[]` |
-| `slot` | ✅ | Equipment slot from `ItemSettings.itemSlots` |
-| `mediaContent` | ✅ | Text content for readable items (books, scrolls) |
-| `needsMediaGeneration` | ✅ | Marks a readable item whose text the engine writes during play. When a player carries a copy without `mediaContent`, the engine writes the text in the background from the item's name and description, the world background and relevant lore, then clears the flag on that copy |
+| `description` / `Description.text` | ✅ | Flavor text describing the item |
+| `bonuses` / `ItemBonuses.bonuses` | ✅ | Stat bonuses, can be empty `[]` |
+| `slot` / `Equipment.slot` | ✅ | Equipment slot from `ItemSettings.itemSlots` |
+| `mediaContent` / `ItemImage.mediaContent` | ✅ | Text content for readable items (books, scrolls) |
+| `needsMediaGeneration` / `ItemImage.needsMediaGeneration` | ✅ | Marks a readable item whose text the engine writes during play. When a player carries a copy without `mediaContent`, the engine writes the text in the background from the item's name and description, the world background and relevant lore, then clears the flag on that copy |
 | `tier` | ✅ | Id of a tier in `ItemSettings.tiers`. The tier's display name and color show with the item, and the AI receives the tier and value as facts about it. A tier id the world doesn't define leaves the item unclassified until that tier exists again. Currency items carry no tier |
 | `estimatedValue` | ✅ | Value of one item in the world's currency, a whole number inside its tier's `valueRange`. Currency items carry no value |
-| `imageUrl` | ✅ | URL for the item's image |
-| `imageFocusX` | ✅ | Horizontal crop focus for the image |
-| `imageFocusY` | ✅ | Vertical crop focus for the image |
-| `imageZoom` | ✅ | Zoom level for the image crop |
+| `imageUrl` / `Image.url` | ✅ | URL for the item's image |
+| `imageFocusX` / `ItemImage.imageFocusX` | ✅ | Horizontal crop focus for the image |
+| `imageFocusY` / `ItemImage.imageFocusY` | ✅ | Vertical crop focus for the image |
+| `imageZoom` / `ItemImage.imageZoom` | ✅ | Zoom level for the image crop |
 
 ### Legend
 
@@ -109,7 +123,7 @@ All are automatically equipped if possible.
 | Field | References |
 |-------|------------|
 | `category` | `ItemSettings.itemCategories` (world setting, `get world`) |
-| `slot` | `ItemSettings.itemSlots` (world setting) |
+| `slot` / `Equipment.slot` | `ItemSettings.itemSlots` (world setting) |
 | `bonuses.variable` (attribute) | `AttributeSettings.attributeNames` (world setting) |
 | `bonuses.variable` (skill) | Skill id (`find` Skill) |
 | `bonuses.variable` (resource) | Resource id (`find` Resource) |

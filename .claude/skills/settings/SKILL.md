@@ -84,6 +84,29 @@ The balanced values below support this progression curve.
 | `newRegionGenerationEnabled` | `true` | AI pre-generates neighbouring regions; `false` keeps the world to authored regions |
 | `encountersEnabled` | `false` | Enable random wilderness encounters during travel |
 | `regionMapBorderFeatheringEnabled` | `false` | Feathered border / rounded frame treatment on region map images. Defaults to `false`; set `true` to enable |
+| `imageVariants` | omit | Where LocationSettings has it. Other versions of location art by time of day or story state (see Image Variants) |
+
+#### Image Variants
+
+Day and night versions are built in and need no entry. Add a variant only for a lasting change that alters how many places look. A single place that changes once is a `location-image` trigger effect.
+
+```typescript
+{
+  key: "[lowercase-slug]",              // "day" or "night" replaces that built-in; never "none"
+  name: "[display name]",
+  scope: "outdoor" | "all",             // Default "outdoor": skips enclosed places
+  match: "all" | "any",                 // How the rules combine, default "all"; timeOfDay counts as one rule
+  timeOfDay: ["dawn" | "morning" | "noon" | "afternoon" | "evening" | "night" | "midnight"],
+  conditions: [[condition]],            // Trigger conditions that read the shared world (see the reference)
+  description: "[what must be true]",   // The narrator judges it each turn
+  promptGuidance: "[how the image differs from the base art]"
+}
+```
+
+- Order is priority: the first variant that matches shows. Put rare, dramatic variants above common ones
+- Use rules when a trigger condition can express it, `description` only when it takes judgement
+- A variant with neither shows only while a `location-image-variant-set` trigger effect holds it
+- Write `promptGuidance` as a visual change (light, weather, damage), never as story
 
 ### ItemSettings
 
