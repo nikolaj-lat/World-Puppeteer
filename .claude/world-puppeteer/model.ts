@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 export type Env = 'production' | 'beta' | 'alpha'
 export const ENVS: Env[] = ['production', 'beta', 'alpha']
@@ -463,7 +464,7 @@ export function merge(t: Type, remote: unknown, ours: unknown): unknown {
   return out
 }
 
-export function known(t: Type, v: unknown, unknown: string[] = [], path: string[] = []): unknown {
+export function known(t: Type, v: unknown, unknown: string[][] = [], path: string[] = []): unknown {
   if ((t.kind === 'object' || t.kind === 'variants') && plain(v)) {
     const fields = fieldsFor(t, v)
     const out: Record<string, unknown> = {}
@@ -471,7 +472,7 @@ export function known(t: Type, v: unknown, unknown: string[] = [], path: string[
       const f = fields.find((f) => f.name === k)
       if (x === null || x === undefined || blank(f, x)) continue
       if (f) out[k] = known(f.type, x, unknown, [...path, k])
-      else unknown.push([...path, k].join('.'))
+      else unknown.push([...path, k])
     }
     return out
   }
@@ -495,5 +496,10 @@ export function withUnknown(t: Type, prev: unknown, next: unknown): unknown {
   }
   if (t.kind === 'record' && plain(prev) && plain(next))
     return Object.fromEntries(Object.entries(next).map(([k, x]) => [k, withUnknown(t.of, prev[k], x)]))
+  if (t.kind === 'list' && Array.isArray(prev) && Array.isArray(next)) {
+    const bare = prev.map((x) => known(t.of, x))
+    const same = next.map((x, i) => (isDeepStrictEqual(bare[i], x) ? i : bare.findIndex((b) => isDeepStrictEqual(b, x))))
+    return next.map((x, i) => withUnknown(t.of, prev[same[i] < 0 && prev.length === next.length && !same.includes(i) ? i : same[i]], x))
+  }
   return next
 }

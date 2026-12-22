@@ -30,6 +30,7 @@ import {
   setActive,
   settings,
   sync,
+  valueAt,
   version,
   WORLD_ID,
   WORLDS,
@@ -162,15 +163,9 @@ function settle(w: World) {
   if (!existsSync(basePath(w))) return
   const synced = JSON.parse(readFileSync(basePath(w), 'utf8')) as Surface
   const rows = new Map(latest(w).map((r) => [`${r.entity} ${r.component}`, r.data]))
-  const same = [...leftovers(w)].flatMap(([from, ids]) => {
-    const [component, field] = from.split('.')
-    const before = (id: string) =>
-      (id === WORLD_ID ? synced.roots[component[0].toLowerCase() + component.slice(1)] : synced.entities[id]?.[component]) as
-        | Data
-        | undefined
-    return ids
-      .filter((id) => canonical(before(id)?.[field]) === canonical(JSON.parse(rows.get(`${id} ${component}`) as string)[field]))
-      .map((id) => ({ id, component, field }))
+  const same = [...leftovers(w).values()].flat().filter(({ id, component, path }) => {
+    const before = id === WORLD_ID ? synced.roots[component[0].toLowerCase() + component.slice(1)] : synced.entities[id]?.[component]
+    return canonical(valueAt(before, path)) === canonical(valueAt(JSON.parse(rows.get(`${id} ${component}`) as string), path))
   })
   if (same.length) change(w, 'pull', "old fields Voyage's copy replaces", [], same)
 }
