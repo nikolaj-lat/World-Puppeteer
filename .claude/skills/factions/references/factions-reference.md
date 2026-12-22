@@ -6,7 +6,7 @@ Complete documentation for faction entities: an entity with the `Faction` compon
 
 | Component | Field | | Notes |
 |-----------|-------|---|-------|
-| `Faction` | `factionType` | ⚠️ | `minor` \| `major`. Defaults to `minor` when omitted. major: passed to new-region generation, journal label "World"; minor: journal label "Local" |
+| `Faction` | `factionType` | ✅ | `minor` \| `major`. Required on a faction. major: passed to new-region generation, journal label "World"; minor: journal label "Local" |
 | `Name` | `name` | ✅ | Faction name. Names may repeat; references use the entity id. Required on a faction |
 | `Description` | `text` | ✅ | Public information about the faction. Required on a faction |
 | `Secrets` | `text` | ✅ | Secret information revealed via gameplay |
@@ -17,12 +17,11 @@ Complete documentation for faction entities: an entity with the `Faction` compon
 ### Legend
 
 - ✅ **Predefine-able**: Can be set in config, preserved via spread
-- ⚠️ **Calculated default**: Has fallback logic if not predefined
 - ❌ **Always overwritten**: Set by initialization regardless of what exists in config
 
 ## Initialization Behavior
 
-Factions are copied into the game as authored; apart from `factionType`'s default, no field is overwritten or defaulted at game start.
+Factions are copied into the game as authored; no field is overwritten or defaulted at game start.
 
 A faction is known only when `Discovery.initialKnown` is `true`. With `initialKnown: false`, or with no `initialKnown` field at all, it is hidden: absent from the journal and reading as not known to `known-entity` trigger conditions, until the latest story text names it in full as a whole word or a `known-entity` effect reveals it.
 
@@ -39,7 +38,7 @@ The authored faction roster is the complete roster for the game. The engine feed
 
 ## NPC Association
 
-NPCs belong to factions via their `faction` field (the faction's id).
+NPCs belong to factions via `faction` or `factionId`, whichever `NPC` has (the faction's id).
 
 The story prompt tells the narrator, as narrator-only context, which faction an NPC belongs to.
 
@@ -72,5 +71,5 @@ No cross-reference fields live on factions themselves. Factions are referenced b
 | Field | References |
 |-------|------------|
 | `FactionPresence.factionIds` on a Region or Location | Faction ids |
-| NPC `faction` | Faction id |
+| NPC `faction` / `factionId` | Faction id |
 | `known-entity` trigger `entity` | Faction id |

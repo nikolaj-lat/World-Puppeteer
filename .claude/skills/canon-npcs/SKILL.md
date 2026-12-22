@@ -9,6 +9,8 @@ Research folklore, yokai, mythology, and historical figures using web search, th
 
 This is a self-contained workflow skill. It produces only the lore-rich fields that require deep research, writing them directly to existing NPC entries. All other NPC fields (tier, level, hpMax, location, etc.) must already exist on the skeleton or be set separately.
 
+A field named here that `NPC` lacks sits in a companion component on the same entity; the npcs skill lists them under Where the Fields Go.
+
 ## Workflow Phases
 
 ### Phase 0: Context

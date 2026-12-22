@@ -33,13 +33,13 @@ Fill the rest from the entity and leave out what it doesn't have:
 
 | `type` | Payload | The URL goes in |
 |--------|---------|-----------------|
-| `npc` | `npcName`, `npcType` (required; the NPC type's name), `gender`, `basicInfo`, `visualDescription`, `portraitPrompt` | `portraitUrl` on the NPC or premade character |
+| `npc` | `npcName`, `npcType` (required; the NPC type's name), `gender`, `basicInfo`, `visualDescription`, `portraitPrompt` | `portraitUrl` on the NPC or premade character, or `Image.url` on the NPC where `describe NPC` shows no `portraitUrl` |
 | `area` | `areaName`, `areaDescription`, `areaPaths`, `locationName`, `locationBasicInfo`, `locationHiddenInfo`, `regionName`, `regionBasicInfo`, `worldBackground`, `imagePrompt` | the area's `SceneImages.establishingShot` |
 | `location` | `locationName`, `locationBasicInfo`, `locationHiddenInfo`, `regionName`, `regionBasicInfo`, `worldBackground`, `imagePrompt` | the location's `SceneImages.establishingShot` |
-| `item` | `itemName` (required), `itemDescription`, `itemCategory`, `itemSlot`, `mediaContent`, `imagePrompt` | `ItemDefinition.imageUrl`, or `Image.url` on the item where `ItemDefinition` lacks it |
+| `item` | `itemName` (required), `itemDescription`, `itemCategory`, `itemSlot`, `mediaContent`, `imagePrompt` | `ItemDefinition.imageUrl`, or `Image.url` on the item where `describe ItemDefinition` shows no `imageUrl` |
 | `region-map` | `regionName`, `regionBasicInfo`, `regionRealm`, `realmBasicInfo`, `regionX`, `regionY`, `regionSize`, `regionLocations`, `allRegions`, `worldBackground`, `imagePrompt` | the region's `SceneImages.map` |
 
-A place's basic info is its `Description.text`, its hidden info its `Secrets.text`; `worldBackground` is `StorySettings.worldBackground`. A `SceneImages` shot is `{ imageUrl, crop: { focus: { x, y }, zoom } }`; focus x/y run 0..100 (50 = centred) and zoom 100..300 (100 = none); use `x: 50, y: 50, zoom: 100` unless the creator wants another framing.
+An NPC's `basicInfo` is its `Description.text` and its `visualDescription` its `Appearance.text` where `describe NPC` doesn't show those fields. A place's basic info is its `Description.text`, its hidden info its `Secrets.text`; `worldBackground` is `StorySettings.worldBackground`. A `SceneImages` shot is `{ imageUrl, crop: { focus: { x, y }, zoom } }`; focus x/y run 0..100 (50 = centred) and zoom 100..300 (100 = none); use `x: 50, y: 50, zoom: 100` unless the creator wants another framing.
 
 Workflow:
 1. `find` the entity and `get` it
@@ -80,14 +80,14 @@ Make a character for an anime close-up on the face and upper shoulders in the of
 7. `generate` with `name` = the NPC's name in lowercase kebab-case, `ratio: "3:4"`, `size: "1K"`. Voyage shows portraits at 3:4.
 8. Show the image and **wait for user approval**. If touch-ups are needed, pass the existing image in `inputs` rather than regenerating from scratch. When the user specifies a base image for image-to-image edits, use that base for all subsequent retries unless the user explicitly changes it.
 9. Only once approved, `upload` it with `target: "NPC_PORTRAIT"` and `name`. A moderation rejection is final for that image: fix the image and upload again.
-10. `set` the returned URL as the NPC's `portraitUrl`
+10. `set` the returned URL as the NPC's `portraitUrl`, or as `Image.url` where `describe NPC` shows no `portraitUrl`
 
 ### Batch Portrait Workflow
 
 1. Curate appearance text and collect personality keywords for all NPCs upfront
 2. Run the `generate` calls in parallel. Some may fail on Gemini rate limits — just retry the failures.
 3. Open `portraits` so the user can compare every variant and pick
-4. For each pick, `upload` and `set` `portraitUrl`
+4. For each pick, `upload` and `set` `portraitUrl` or `Image.url`, as above
 5. `keep` the pick for each name
 
 Other upload targets: `AREA_IMAGE`, `LOCATION_IMAGE`, `REGION_MAP_IMAGE`, `ITEM_IMAGE`, `WORLD_COVER`. Uploads take png, jpeg or webp up to 5 MiB, at least 600x600 (covers any size).

@@ -9,6 +9,32 @@ agent: npcs
 
 Create and edit entities with the `NPC` component through the World Puppeteer tools (`describe NPC` for the field schema). References hold entity ids: `find` the target, or chain to the agent that creates it.
 
+## Where the Fields Go
+
+Most of an NPC's fields sit either on `NPC` itself or in companion components on the same entity. `describe NPC` shows which fields it has in this world; whatever it lacks goes in the companion component, in the same `create`.
+
+| Field | Companion component |
+|-------|---------------------|
+| `name` | `Name.name` |
+| `basicInfo` | `Description.text` |
+| `hiddenInfo` | `Secrets.text` |
+| `visualDescription` | `Appearance.text` |
+| `portraitUrl` | `Image.url` |
+| `portraits`, `portraitFocusX`, `portraitFocusY`, `portraitZoom` | `Portrait`, same field names |
+| `currentLocation`, `currentArea` | `Placement`, same field names |
+| `level` | `Level.level` |
+| `hpMax`, `hpCurrent` | `Health`, same field names |
+| `tier`, `healthMultiplier` | `NPCScaling`, same field names |
+| `successBonus`, `damageModifier`, `damageReductionModifier` | `CombatModifiers`, same field names |
+| `vulnerabilities`, `resistances`, `immunities` | `DamageAffinities`, same field names |
+| `abilities` | `SimpleAbilities.abilities` |
+| `initialRelationship` | `RelationshipDefaults.initialRelationship` |
+| `initialKnown` | `Discovery.initialKnown` |
+| `detailType` | `DetailGeneration.detailType` |
+| `voiceTag`, `worldVoiceId` | `Voice`, same field names |
+
+`type`, `properName`, `gender` and `personality` are always on `NPC`. The faction is `faction` or `factionId`, whichever `NPC` has. Use a companion component only for fields `NPC` lacks. `Name` is required where `NPC` lacks `name`; leave out any other the NPC has nothing for.
+
 ## Required Fields
 
 | Field | Requirement |
@@ -36,7 +62,7 @@ Create and edit entities with the `NPC` component through the World Puppeteer to
 | `initialRelationship` | Set -100 to 100 to fix the starting attitude toward the player (0 is genuinely Neutral). Omit to let the AI infer it from the rest of the record on the NPC's first scene |
 | `properName` | Set when an NPC starts under a placeholder `name` but has a true identity revealed later. `name` is the current display name; `properName` is the true name. The identity counts as revealed once the two match — a reveal flips `name` to `properName`. Omit when the NPC is known from the start |
 | `worldVoiceId` | Id of a WorldVoice entity (`find` WorldVoice). Overrides the generic `voiceTag` pick for this NPC. Include when the world defines a curated voice for the character |
-| `vulnerabilities`, `resistances`, `immunities` | Damage types from the world's `CombatSettings.damageTypes`. Include only when the NPC should take modified damage from specific types; they union with the NPC type's lists (in its `DamageAffinities`). On the NPC itself they are always `NPC` fields |
+| `vulnerabilities`, `resistances`, `immunities` | Damage types from the world's `CombatSettings.damageTypes`. Include only when the NPC should take modified damage from specific types; they union with the NPC type's lists (in its `DamageAffinities`) |
 | `successBonus` | Only for NPCs that should roll better or worse than normal: 25 points shifts every roll one success tier; a negative value lets an NPC fumble |
 | `damageModifier` | Percent change to outgoing damage (100 doubles it, -100 removes it). Only for NPCs whose hits should land harder or softer than level and tier imply |
 | `damageReductionModifier` | Percent reduction to incoming damage (100 is true immunity). Only for unusually tough or untouchable NPCs |
