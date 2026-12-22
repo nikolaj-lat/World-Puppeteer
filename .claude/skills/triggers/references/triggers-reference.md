@@ -569,7 +569,7 @@ No `operator` or `value`. Two valid shapes: `{ operation: 'moveHere' | 'moveAway
 
 - `moveHere` brings the NPC into the party's current scene and marks it known.
 - `moveAway` records where the NPC was last seen and takes it off-stage; the record survives, so the NPC can return later. While off-stage its stored location and area read as empty strings (see NPC State Conditions).
-- `moveTo` places the NPC at the given location and area. `location` may be `Wilderness` (any letter case) to place the NPC outside every authored place. A location without areas ignores `area` and becomes the NPC's scene itself.
+- `moveTo` places the NPC at the given location and area. `location` may be `Wilderness`, spelled exactly so, to place the NPC outside every authored place. A location without areas ignores `area` and becomes the NPC's scene itself.
 - A downed NPC stays where it is. If the party travels the same turn, the scene rebuilds afterwards and a `moveHere` may not survive the rebuild.
 
 ### Music Effects
