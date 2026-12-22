@@ -70,9 +70,9 @@ export interface Name {
   name?: MaxLength<{ GameMode: 120; ItemDefinition: Only<'alpha', 120> }>
 }
 
-export interface Portrait extends Requires<'Character'> {
+export interface Portrait extends Requires<'Character', 'production' | 'beta'> {
   portraitHistory?: string[]
-  portraitSources?: Record<string, 'uploaded' | 'generated'>
+  portraitSources?: Only<'production' | 'beta', Record<string, 'uploaded' | 'generated'>>
   cutoutUrl?: string
   cutoutSourceUrl?: string
   portraitFocusX?: number
@@ -109,7 +109,7 @@ export interface StoryStart extends Requires<'Description' | 'Name'>, Count<{}, 
 
 export interface Voice {
   voiceTag?: string
-  worldVoiceId?: string
+  worldVoiceId?: Only<'production' | 'beta', string> | Only<'alpha', RefTo<'WorldVoice'>>
 }
 
 export interface WorldVoice extends Requires<'Name'> {
@@ -176,7 +176,7 @@ export interface ItemImage extends Requires<'Item', 'production' | 'beta'> {
   needsMediaGeneration?: Only<'alpha', boolean>
 }
 
-export interface NPCCapability extends Requires<'Character'> {
+export interface NPCCapability extends Requires<'Character'>, Only<'production' | 'beta'> {
   type?: string
   properName: string
   gender?: string
@@ -185,43 +185,44 @@ export interface NPCCapability extends Requires<'Character'> {
   factionId?: RefTo<'Faction'>
 }
 
-export interface NPC {
-  name?: string
+export interface NPC extends Requires<'Name', 'alpha'> {
+  name?: Only<'production' | 'beta', string>
   type?: Taxonomy<'NPCType'>
-  currentLocation?: RefTo<'Location'>
-  currentArea?: RefTo<'Area'>
+  currentLocation?: Only<'production' | 'beta', RefTo<'Location'>>
+  currentArea?: Only<'production' | 'beta', RefTo<'Area'>>
   properName?: string
   gender?: string
-  tier?: 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'
-  faction?: RefTo<'Faction'>
-  initialRelationship?: Range<-100, 100>
-  basicInfo?: string
-  hiddenInfo?: string
-  visualDescription?: string
-  portraitUrl?: string
-  portraits?: Count<Record<string, string>, 8>
-  portraitFocusX?: number
-  portraitFocusY?: number
-  portraitZoom?: number
+  tier?: Only<'production' | 'beta', 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'>
+  faction?: Only<'production' | 'beta', RefTo<'Faction'>>
+  factionId?: Only<'alpha', RefTo<'Faction'>>
+  initialRelationship?: Only<'production' | 'beta', Range<-100, 100>>
+  basicInfo?: Only<'production' | 'beta', string>
+  hiddenInfo?: Only<'production' | 'beta', string>
+  visualDescription?: Only<'production' | 'beta', string>
+  portraitUrl?: Only<'production' | 'beta', string>
+  portraits?: Only<'production' | 'beta', Count<Record<string, string>, 8>>
+  portraitFocusX?: Only<'production' | 'beta', number>
+  portraitFocusY?: Only<'production' | 'beta', number>
+  portraitZoom?: Only<'production' | 'beta', number>
   personality?: string[]
-  abilities?: string[]
-  initialKnown?: boolean
-  detailType?: 'basic' | 'detailed'
-  level?: number
-  hpMax?: number
-  hpCurrent?: number
-  healthMultiplier?: number
-  successBonus?: number
-  damageModifier?: number
-  damageReductionModifier?: number
-  worldVoiceId?: RefTo<'WorldVoice'>
-  vulnerabilities?: RefTo<'CombatSettings.damageTypes'>[]
-  resistances?: RefTo<'CombatSettings.damageTypes'>[]
-  immunities?: RefTo<'CombatSettings.damageTypes'>[]
-  portraitHistory?: string[]
-  cutoutUrl?: string
-  cutoutSourceUrl?: string
-  voiceTag?: string
+  abilities?: Only<'production' | 'beta', string[]>
+  initialKnown?: Only<'production' | 'beta', boolean>
+  detailType?: Only<'production' | 'beta', 'basic' | 'detailed'>
+  level?: Only<'production' | 'beta', number>
+  hpMax?: Only<'production' | 'beta', number>
+  hpCurrent?: Only<'production' | 'beta', number>
+  healthMultiplier?: Only<'production' | 'beta', number>
+  successBonus?: Only<'production' | 'beta', number>
+  damageModifier?: Only<'production' | 'beta', number>
+  damageReductionModifier?: Only<'production' | 'beta', number>
+  worldVoiceId?: Only<'production' | 'beta', RefTo<'WorldVoice'>>
+  vulnerabilities?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
+  resistances?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
+  immunities?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
+  portraitHistory?: Only<'production' | 'beta', string[]>
+  cutoutUrl?: Only<'production' | 'beta', string>
+  cutoutSourceUrl?: Only<'production' | 'beta', string>
+  voiceTag?: Only<'production' | 'beta', string>
 }
 
 export interface NPCType extends Requires<'Description' | 'Name'> {
@@ -229,7 +230,7 @@ export interface NPCType extends Requires<'Description' | 'Name'> {
 }
 
 export interface RelationshipDefaults {
-  initialRelationship: number
+  initialRelationship: Only<'production' | 'beta', number> | Only<'alpha', Range<-100, 100>>
 }
 
 export interface SimpleAbilities {
@@ -337,7 +338,23 @@ export interface Level {
   level?: number
 }
 
-export interface NPCCombat extends Requires<'Character' | 'Level'> {
+export interface Health extends Only<'alpha'> {
+  hpMax?: number
+  hpCurrent?: number
+}
+
+export interface NPCScaling extends Only<'alpha'> {
+  tier?: 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'
+  healthMultiplier?: number
+}
+
+export interface CombatModifiers extends Only<'alpha'> {
+  successBonus?: number
+  damageModifier?: number
+  damageReductionModifier?: number
+}
+
+export interface NPCCombat extends Requires<'Character' | 'Level'>, Only<'production' | 'beta'> {
   tier?: 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'
   hpMax?: number
   hpCurrent?: number
@@ -355,7 +372,7 @@ export interface PremadeCharacterCapability extends Requires<'Character'> {
   attributes?: Record<string, number>
   traits?: RefTo<'Trait'>[]
   backstory?: string
-  replacesNpcId?: RefTo<'NPCCapability'>
+  replacesNpcId?: Only<'production' | 'beta', RefTo<'NPCCapability'>> | Only<'alpha', RefTo<'NPC'>>
   generatedBackground?: string
 }
 
@@ -479,7 +496,12 @@ export interface Discovery {
 }
 
 export interface Faction extends Requires<'Description' | 'Name'> {
-  factionType?: 'minor' | 'major'
+  factionType: 'minor' | 'major'
+}
+
+export interface Placement extends Only<'alpha'> {
+  currentLocation?: RefTo<'Location'>
+  currentArea?: RefTo<'Area'>
 }
 
 export interface Location
@@ -960,7 +982,12 @@ type Effect =
       npc: EffectNPC
     }
   | { operator: 'set' | 'toggle'; value?: boolean; type: 'npc-in-party'; npc: EffectNPC }
-  | { operator: 'set'; value: KeyOf<'npc', 'NPC.portraits', 510>; type: 'npc-portrait'; npc: RefTo<'NPC'> }
+  | {
+      operator: 'set'
+      value: Only<'production' | 'beta', KeyOf<'npc', 'NPC.portraits', 510>> | Only<'alpha', KeyOf<'npc', 'Portrait.portraits', 510>>
+      type: 'npc-portrait'
+      npc: RefTo<'NPC'>
+    }
   | { type: 'npc-placement'; npc: EffectNPC; operation: 'moveHere' | 'moveAway' }
   | {
       type: 'npc-placement'
