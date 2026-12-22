@@ -28,6 +28,7 @@ TypeScript files carry no comments. Anything in the code that looks wrong but is
 
 - **`Field.nullable`:** absent locally, sent to Voyage as `null`.
 - **`blank`:** Voyage leaves an optional field as an empty list or record, or an empty reference as `""`. `blank` treats those as unset.
+- **`withUnknown`, lists:** entries have no ids, so an old value follows the entry that is otherwise unchanged, wherever it moved. An edited entry keeps it only while the list has as many entries as before, since then its position says which one it was.
 - **Parser, exported aliases:** an exported type alias is a marker helper, so its body is skipped rather than parsed (the parser can't read `Size`'s conditional type). Only non-exported aliases are expanded.
 
 ## reading.ts

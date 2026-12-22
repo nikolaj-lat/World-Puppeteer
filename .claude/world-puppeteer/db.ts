@@ -1165,21 +1165,25 @@ const latestOf = (world: World, id: string, component: string) => {
 
 export type Write = { id: string; component?: string; data?: Data | null }
 
-export type Leftover = { id: string; component: string; field: string }
+export type Leftover = { id: string; component: string; path: string[] }
 
-export function leftovers(world: World): Map<string, string[]> {
-  const out = new Map<string, string[]>()
-  for (const { entity, component, data } of latest(world)) {
+export const valueAt = (data: unknown, path: string[]) => path.reduce<unknown>((v, k) => (v as Data | undefined)?.[k], data)
+
+export function leftovers(world: World): Map<string, Leftover[]> {
+  const out = new Map<string, Leftover[]>()
+  for (const { entity: id, component, data } of latest(world)) {
     const c = world.components.find((c) => c.name === component)
     const value = JSON.parse(data) as Data
-    const unknown = c ? [] : Object.keys(value)
+    const unknown = c ? [] : Object.keys(value).map((k) => [k])
     if (c) known({ kind: 'object', fields: c.fields }, value, unknown)
-    const left = unknown.filter((path) => !empty(path.split('.').reduce<unknown>((v, k) => (v as Data)[k], value)))
-    for (const field of new Set(left.map((path) => `${component}.${path.replace(/\.\d+(?=\.|$)/g, '.*')}`)))
-      out.set(field, [...(out.get(field) ?? []), entity])
+    for (const path of unknown.filter((path) => !empty(valueAt(value, path)))) {
+      const field = [component, ...path.map((k) => (/^\d+$/.test(k) ? '*' : k))].join('.')
+      out.set(field, [...(out.get(field) ?? []), { id, component, path }])
+    }
   }
   return out
 }
+const idsOf = (left: Leftover[]) => [...new Set(left.map((l) => l.id))]
 const some = (ids: string[]) => `${ids.slice(0, 5).join(', ')}${ids.length > 5 ? ', …' : ''}`
 export const alike = (dropped: string[]) =>
   [...Map.groupBy(dropped, (line) => line.replace(/ on [^:]+:/, '').replace(/points at .+, but/, 'points at an id, but')).values()].map(
@@ -1188,14 +1192,16 @@ export const alike = (dropped: string[]) =>
       return lines.length > 1 ? `${lines[0]} (${lines.length} like this, on ${ids.length}: ${some(ids)})` : lines[0]
     }
   )
-export const leftoverLines = (world: World) => [...leftovers(world)].map(([field, ids]) => `${field} on ${ids.length}: ${some(ids)}`)
+export const leftoverLines = (world: World) =>
+  [...leftovers(world)].map(([field, left]) => `${field} on ${idsOf(left).length}: ${some(idsOf(left))}`)
 
 export function refit(world: World, from: string, to: string | undefined, summary: string, only?: string[]) {
   const all = leftovers(world)
-  const ids = all.get(from)?.filter((id) => !only || only.includes(id)) ?? []
+  const left = all.get(from)?.filter((l) => !only || only.includes(l.id)) ?? []
+  const ids = idsOf(left)
   if (!ids.length) throw new Error(`Nothing is left over in ${from}. Left over: ${[...all.keys()].join(', ') || 'nothing'}.`)
-  const [component, field, ...inner] = from.split('.')
-  if (to && inner.length)
+  const [component, field] = from.split('.')
+  if (to && left[0].path.length > 1)
     throw new Error(`${from} sits inside ${component}.${field}. Set its new place by hand, then call this without to.`)
   const [target, place] = to?.split('.') ?? []
   const old = (id: string) => latestOf(world, id, component)[field]
@@ -1210,7 +1216,7 @@ export function refit(world: World, from: string, to: string | undefined, summar
       'agent',
       summary,
       writes,
-      moving.map((id) => ({ id, component, field }))
+      left.filter((l) => moving.includes(l.id))
     )
   return {
     [to ? 'moved' : 'letGo']: moving.length,
@@ -1255,12 +1261,10 @@ export function change(world: World, source: string, summary: string, writes: Wr
         sql(db, 'DELETE FROM entities WHERE id = ?').run(w.id)
       }
     }
-    for (const { id, component, field } of settled) {
+    for (const { id, component, path } of settled) {
       const data = latestOf(world, id, component)
       const c = world.components.find((c) => c.name === component)
-      const f = c?.fields.find((f) => f.name === field)
-      if (f) data[field] = known(f.type, data[field])
-      else delete data[field]
+      delete (valueAt(data, path.slice(0, -1)) as Data)[path[path.length - 1]]
       sql(db, 'DELETE FROM history WHERE change = ? AND entity = ? AND component = ?').run(lastInsertRowid, id, component)
       sql(db, 'INSERT INTO history (change, entity, component, data) VALUES (?, ?, ?, ?)').run(
         lastInsertRowid,
