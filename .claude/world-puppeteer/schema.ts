@@ -58,7 +58,7 @@ export interface Description {
     NPCType: 8000
     GameMode: 500
     Ability: 2000
-    ItemDefinition: Only<'alpha', 4000>
+    ItemDefinition: Only<'beta' | 'alpha', 4000>
   }>
 }
 
@@ -67,12 +67,12 @@ export interface Image {
 }
 
 export interface Name {
-  name?: MaxLength<{ GameMode: 120; ItemDefinition: Only<'alpha', 120>; PremadeCharacter: Only<'alpha', 120> }>
+  name?: MaxLength<{ GameMode: 120; ItemDefinition: Only<'beta' | 'alpha', 120>; PremadeCharacter: Only<'alpha', 120> }>
 }
 
-export interface Portrait extends Requires<'Character', 'production' | 'beta'> {
+export interface Portrait extends Requires<'Character', 'production'> {
   portraitHistory?: string[]
-  portraitSources?: Only<'production' | 'beta', Record<string, 'uploaded' | 'generated'>>
+  portraitSources?: Only<'production', Record<string, 'uploaded' | 'generated'>>
   cutoutUrl?: string
   cutoutSourceUrl?: string
   portraitFocusX?: number
@@ -109,7 +109,7 @@ export interface StoryStart extends Requires<'Description' | 'Name'>, Count<{}, 
 
 export interface Voice {
   voiceTag?: string
-  worldVoiceId?: Only<'production' | 'beta', string> | Only<'alpha', RefTo<'WorldVoice'>>
+  worldVoiceId?: Only<'production', string> | Only<'beta' | 'alpha', RefTo<'WorldVoice'>>
 }
 
 export interface WorldVoice extends Requires<'Name'> {
@@ -136,15 +136,15 @@ export interface WorldVoice extends Requires<'Name'> {
   tags?: string[]
 }
 
-export interface Equipment extends Requires<'Item', 'production' | 'beta'> {
-  slot?: Only<'production' | 'beta', string> | Only<'alpha', RefTo<'ItemSettings.itemSlots.slot'>>
+export interface Equipment extends Requires<'Item', 'production'> {
+  slot?: Only<'production', string> | Only<'beta' | 'alpha', RefTo<'ItemSettings.itemSlots.slot'>>
 }
 
-export interface ItemBonuses extends Requires<'Item', 'production' | 'beta'> {
+export interface ItemBonuses extends Requires<'Item', 'production'> {
   bonuses: Bonus[]
 }
 
-export interface Item extends Requires<'Description' | 'Name'>, Only<'production' | 'beta'> {
+export interface Item extends Requires<'Description' | 'Name'>, Only<'production'> {
   category: string
   quantity: number
   definitionId?: string
@@ -152,31 +152,31 @@ export interface Item extends Requires<'Description' | 'Name'>, Only<'production
   estimatedValue?: number
 }
 
-export interface ItemDefinition extends Requires<'Description' | 'Name', 'alpha'> {
-  name: Only<'production' | 'beta', MaxLength<120>>
+export interface ItemDefinition extends Requires<'Description' | 'Name', 'beta' | 'alpha'> {
+  name: Only<'production', MaxLength<120>>
   category: Taxonomy<'ItemSettings.itemCategories'>
-  description: Only<'production' | 'beta', MaxLength<4000>>
-  bonuses: Only<'production' | 'beta', Bonus[]>
-  imageFocusX?: Only<'production' | 'beta', number>
-  imageFocusY?: Only<'production' | 'beta', number>
-  imageUrl?: Only<'production' | 'beta', string>
-  imageZoom?: Only<'production' | 'beta', number>
-  slot?: Only<'production' | 'beta', Matching<'category', RefTo<'ItemSettings.itemSlots.slot'>>>
-  mediaContent?: Only<'production' | 'beta', MaxLength<4000>>
+  description: Only<'production', MaxLength<4000>>
+  bonuses: Only<'production', Bonus[]>
+  imageFocusX?: Only<'production', number>
+  imageFocusY?: Only<'production', number>
+  imageUrl?: Only<'production', string>
+  imageZoom?: Only<'production', number>
+  slot?: Only<'production', Matching<'category', RefTo<'ItemSettings.itemSlots.slot'>>>
+  mediaContent?: Only<'production', MaxLength<4000>>
   tier?: RefTo<'ItemSettings.tiers'>
   estimatedValue?: Int<Min<0>>
-  needsMediaGeneration?: Only<'production' | 'beta', boolean>
+  needsMediaGeneration?: Only<'production', boolean>
 }
 
-export interface ItemImage extends Requires<'Item', 'production' | 'beta'> {
+export interface ItemImage extends Requires<'Item', 'production'> {
   imageFocusX?: number
   imageFocusY?: number
   imageZoom?: number
-  mediaContent?: Only<'production' | 'beta', string> | Only<'alpha', MaxLength<4000>>
-  needsMediaGeneration?: Only<'alpha', boolean>
+  mediaContent?: Only<'production', string> | Only<'beta' | 'alpha', MaxLength<4000>>
+  needsMediaGeneration?: Only<'beta' | 'alpha', boolean>
 }
 
-export interface NPCCapability extends Requires<'Character'>, Only<'production' | 'beta'> {
+export interface NPCCapability extends Requires<'Character'>, Only<'production'> {
   type?: string
   properName: string
   gender?: string
@@ -185,44 +185,44 @@ export interface NPCCapability extends Requires<'Character'>, Only<'production' 
   factionId?: RefTo<'Faction'>
 }
 
-export interface NPC extends Requires<'Name', 'alpha'> {
-  name?: Only<'production' | 'beta', string>
+export interface NPC extends Requires<'Name', 'beta' | 'alpha'> {
+  name?: Only<'production', string>
   type?: Taxonomy<'NPCType'>
-  currentLocation?: Only<'production' | 'beta', RefTo<'Location'>>
-  currentArea?: Only<'production' | 'beta', RefTo<'Area'>>
+  currentLocation?: Only<'production', RefTo<'Location'>>
+  currentArea?: Only<'production', RefTo<'Area'>>
   properName?: string
   gender?: string
-  tier?: Only<'production' | 'beta', 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'>
-  faction?: Only<'production' | 'beta', RefTo<'Faction'>>
-  factionId?: Only<'alpha', RefTo<'Faction'>>
-  initialRelationship?: Only<'production' | 'beta', Range<-100, 100>>
-  basicInfo?: Only<'production' | 'beta', string>
-  hiddenInfo?: Only<'production' | 'beta', string>
-  visualDescription?: Only<'production' | 'beta', string>
-  portraitUrl?: Only<'production' | 'beta', string>
-  portraits?: Only<'production' | 'beta', Count<Record<string, string>, 8>>
-  portraitFocusX?: Only<'production' | 'beta', number>
-  portraitFocusY?: Only<'production' | 'beta', number>
-  portraitZoom?: Only<'production' | 'beta', number>
+  tier?: Only<'production', 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'>
+  faction?: Only<'production', RefTo<'Faction'>>
+  factionId?: Only<'beta' | 'alpha', RefTo<'Faction'>>
+  initialRelationship?: Only<'production', Range<-100, 100>>
+  basicInfo?: Only<'production', string>
+  hiddenInfo?: Only<'production', string>
+  visualDescription?: Only<'production', string>
+  portraitUrl?: Only<'production', string>
+  portraits?: Only<'production', Count<Record<string, string>, 8>>
+  portraitFocusX?: Only<'production', number>
+  portraitFocusY?: Only<'production', number>
+  portraitZoom?: Only<'production', number>
   personality?: string[]
-  abilities?: Only<'production' | 'beta', string[]>
-  initialKnown?: Only<'production' | 'beta', boolean>
-  detailType?: Only<'production' | 'beta', 'basic' | 'detailed'>
-  level?: Only<'production' | 'beta', number>
-  hpMax?: Only<'production' | 'beta', number>
-  hpCurrent?: Only<'production' | 'beta', number>
-  healthMultiplier?: Only<'production' | 'beta', number>
-  successBonus?: Only<'production' | 'beta', number>
-  damageModifier?: Only<'production' | 'beta', number>
-  damageReductionModifier?: Only<'production' | 'beta', number>
-  worldVoiceId?: Only<'production' | 'beta', RefTo<'WorldVoice'>>
-  vulnerabilities?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
-  resistances?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
-  immunities?: Only<'production' | 'beta', RefTo<'CombatSettings.damageTypes'>[]>
-  portraitHistory?: Only<'production' | 'beta', string[]>
-  cutoutUrl?: Only<'production' | 'beta', string>
-  cutoutSourceUrl?: Only<'production' | 'beta', string>
-  voiceTag?: Only<'production' | 'beta', string>
+  abilities?: Only<'production', string[]>
+  initialKnown?: Only<'production', boolean>
+  detailType?: Only<'production', 'basic' | 'detailed'>
+  level?: Only<'production', number>
+  hpMax?: Only<'production', number>
+  hpCurrent?: Only<'production', number>
+  healthMultiplier?: Only<'production', number>
+  successBonus?: Only<'production', number>
+  damageModifier?: Only<'production', number>
+  damageReductionModifier?: Only<'production', number>
+  worldVoiceId?: Only<'production', RefTo<'WorldVoice'>>
+  vulnerabilities?: Only<'production', RefTo<'CombatSettings.damageTypes'>[]>
+  resistances?: Only<'production', RefTo<'CombatSettings.damageTypes'>[]>
+  immunities?: Only<'production', RefTo<'CombatSettings.damageTypes'>[]>
+  portraitHistory?: Only<'production', string[]>
+  cutoutUrl?: Only<'production', string>
+  cutoutSourceUrl?: Only<'production', string>
+  voiceTag?: Only<'production', string>
 }
 
 export interface NPCType extends Requires<'Description' | 'Name'> {
@@ -230,7 +230,7 @@ export interface NPCType extends Requires<'Description' | 'Name'> {
 }
 
 export interface RelationshipDefaults {
-  initialRelationship: Only<'production' | 'beta', number> | Only<'alpha', Range<-100, 100>>
+  initialRelationship: Only<'production', number> | Only<'beta' | 'alpha', Range<-100, 100>>
 }
 
 export interface SimpleAbilities {
@@ -338,23 +338,23 @@ export interface Level {
   level?: number
 }
 
-export interface Health extends Only<'alpha'> {
+export interface Health extends Only<'beta' | 'alpha'> {
   hpMax?: number
   hpCurrent?: number
 }
 
-export interface NPCScaling extends Only<'alpha'> {
+export interface NPCScaling extends Only<'beta' | 'alpha'> {
   tier?: 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'
   healthMultiplier?: number
 }
 
-export interface CombatModifiers extends Only<'alpha'> {
+export interface CombatModifiers extends Only<'beta' | 'alpha'> {
   successBonus?: number
   damageModifier?: number
   damageReductionModifier?: number
 }
 
-export interface NPCCombat extends Requires<'Character' | 'Level'>, Only<'production' | 'beta'> {
+export interface NPCCombat extends Requires<'Character' | 'Level'>, Only<'production'> {
   tier?: 'trivial' | 'weak' | 'average' | 'strong' | 'elite' | 'boss' | 'mythic'
   hpMax?: number
   hpCurrent?: number
@@ -372,7 +372,7 @@ export interface PremadeCharacterCapability extends Requires<'Character'>, Only<
   attributes?: Record<string, number>
   traits?: RefTo<'Trait'>[]
   backstory?: string
-  replacesNpcId?: RefTo<'NPCCapability'>
+  replacesNpcId?: Only<'production', RefTo<'NPCCapability'>> | Only<'beta', RefTo<'NPC'>>
   generatedBackground?: string
 }
 
@@ -481,8 +481,8 @@ export interface TriggerDefinition extends Requires<'Name'>, CountWhere<'conditi
 
 export interface Area extends Requires<'Place'>, Within<'Location', 'parentLocation' | 'Transform.parentId'> {
   parentLocation?: RefTo<'Location'>
-  outdoor?: Only<'alpha', boolean>
-  imageVariants?: Only<'alpha', Record<RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'>, ImageVariantOverride>>
+  outdoor?: Only<'beta' | 'alpha', boolean>
+  imageVariants?: Only<'beta' | 'alpha', Record<RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'>, ImageVariantOverride>>
 }
 
 export interface DetailGeneration {
@@ -499,7 +499,7 @@ export interface Faction extends Requires<'Description' | 'Name'> {
   factionType: 'minor' | 'major'
 }
 
-export interface Placement extends Only<'alpha'> {
+export interface Placement extends Only<'beta' | 'alpha'> {
   currentLocation?: RefTo<'Location'>
   currentArea?: RefTo<'Area'>
 }
@@ -510,8 +510,8 @@ export interface Location
     InBounds<'Transform.position', 'BoxCollider2D', 'LocationSettings.regionSize'> {
   entryAreaId?: RefTo<'Area'>
   parentRegion?: RefTo<'Region'>
-  outdoor?: Only<'alpha', boolean>
-  imageVariants?: Only<'alpha', Record<RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'>, ImageVariantOverride>>
+  outdoor?: Only<'beta' | 'alpha', boolean>
+  imageVariants?: Only<'beta' | 'alpha', Record<RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'>, ImageVariantOverride>>
 }
 
 export interface Realm extends Requires<'Place'> {}
@@ -628,7 +628,7 @@ export interface LocationSettings extends World {
   newRegionGenerationEnabled: boolean
   encountersEnabled: boolean
   regionMapBorderFeatheringEnabled?: boolean
-  imageVariants?: Only<'alpha', Count<ImageVariant[], 12>>
+  imageVariants?: Only<'beta' | 'alpha', Count<ImageVariant[], 12>>
 }
 
 export interface ItemSettings extends World, Size<5000, 'tiers'> {
@@ -924,8 +924,8 @@ type Effect =
   | { type: 'narrative-event-start'; eventId: RefTo<'NarrativeEvent'> }
   | { type: 'music-track-set'; trackId: RefTo<'GameplayMusicSettings.tracks'> }
   | { type: 'music-track-clear' }
-  | Only<'alpha', { type: 'location-image-variant-set'; variantKey: RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'> }>
-  | Only<'alpha', { type: 'location-image-variant-clear' }>
+  | Only<'beta' | 'alpha', { type: 'location-image-variant-set'; variantKey: RefTo<'LocationSettings.imageVariants.key', 'day' | 'night'> }>
+  | Only<'beta' | 'alpha', { type: 'location-image-variant-clear' }>
   | { operator: 'set'; value: RefTo<'Realm'>; type: 'party-realm' }
   | { operator: 'set'; value: RefTo<'Region'>; type: 'party-region' }
   | { operator: 'set'; value: RefTo<'Location'>; type: 'party-location' }
@@ -984,7 +984,7 @@ type Effect =
   | { operator: 'set' | 'toggle'; value?: boolean; type: 'npc-in-party'; npc: EffectNPC }
   | {
       operator: 'set'
-      value: Only<'production' | 'beta', KeyOf<'npc', 'NPC.portraits', 510>> | Only<'alpha', KeyOf<'npc', 'Portrait.portraits', 510>>
+      value: Only<'production', KeyOf<'npc', 'NPC.portraits', 510>> | Only<'beta' | 'alpha', KeyOf<'npc', 'Portrait.portraits', 510>>
       type: 'npc-portrait'
       npc: RefTo<'NPC'>
     }
