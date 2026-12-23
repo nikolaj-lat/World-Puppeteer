@@ -67,7 +67,7 @@ export interface Image {
 }
 
 export interface Name {
-  name?: MaxLength<{ GameMode: 120; ItemDefinition: Only<'alpha', 120> }>
+  name?: MaxLength<{ GameMode: 120; ItemDefinition: Only<'alpha', 120>; PremadeCharacter: Only<'alpha', 120> }>
 }
 
 export interface Portrait extends Requires<'Character', 'production' | 'beta'> {
@@ -367,31 +367,31 @@ export interface NPCCombat extends Requires<'Character' | 'Level'>, Only<'produc
   immunities?: RefTo<'CombatSettings.damageTypes'>[]
 }
 
-export interface PremadeCharacterCapability extends Requires<'Character'> {
+export interface PremadeCharacterCapability extends Requires<'Character'>, Only<'production' | 'beta'> {
   gender: string
   attributes?: Record<string, number>
   traits?: RefTo<'Trait'>[]
   backstory?: string
-  replacesNpcId?: Only<'production' | 'beta', RefTo<'NPCCapability'>> | Only<'alpha', RefTo<'NPC'>>
+  replacesNpcId?: RefTo<'NPCCapability'>
   generatedBackground?: string
 }
 
-export interface PremadeCharacter extends Count<{}, 100> {
-  name: NonBlank<MaxLength<120>>
+export interface PremadeCharacter extends Requires<'Name', 'alpha'>, Count<{}, 100> {
+  name: Only<'production' | 'beta', NonBlank<MaxLength<120>>>
   gender: string
-  description: string
+  description: Only<'production' | 'beta', string>
   attributes?: Record<string, number>
   traits?: Count<RefTo<'Trait'>[], 40>
   backstory?: string
-  portraitUrl?: string
-  portraitFocusX?: number
-  portraitFocusY?: number
-  portraitZoom?: number
+  portraitUrl?: Only<'production' | 'beta', string>
+  portraitFocusX?: Only<'production' | 'beta', number>
+  portraitFocusY?: Only<'production' | 'beta', number>
+  portraitZoom?: Only<'production' | 'beta', number>
   replacesNpc?: RefTo<'NPC'>
   generatedBackground?: string
-  generatedAppearance?: string
-  voiceTag?: string
-  worldVoiceId?: RefTo<'WorldVoice'>
+  generatedAppearance?: Only<'production' | 'beta', string>
+  voiceTag?: Only<'production' | 'beta', string>
+  worldVoiceId?: Only<'production' | 'beta', RefTo<'WorldVoice'>>
 }
 
 export interface Resource extends Requires<'Name'> {
