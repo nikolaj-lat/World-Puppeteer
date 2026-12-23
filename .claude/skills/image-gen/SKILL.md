@@ -33,7 +33,7 @@ Fill the rest from the entity and leave out what it doesn't have:
 
 | `type` | Payload | The URL goes in |
 |--------|---------|-----------------|
-| `npc` | `npcName`, `npcType` (required; the NPC type's name), `gender`, `basicInfo`, `visualDescription`, `portraitPrompt` | `portraitUrl` on the NPC or premade character, or `Image.url` on the NPC where `describe NPC` shows no `portraitUrl` |
+| `npc` | `npcName`, `npcType` (required; the NPC type's name), `gender`, `basicInfo`, `visualDescription`, `portraitPrompt` | `portraitUrl` on the NPC or premade character, or `Image.url` on the same entity where `describe` of its `NPC` or `PremadeCharacter` shows no `portraitUrl` |
 | `area` | `areaName`, `areaDescription`, `areaPaths`, `locationName`, `locationBasicInfo`, `locationHiddenInfo`, `regionName`, `regionBasicInfo`, `worldBackground`, `imagePrompt` | the area's `SceneImages.establishingShot` |
 | `location` | `locationName`, `locationBasicInfo`, `locationHiddenInfo`, `regionName`, `regionBasicInfo`, `worldBackground`, `imagePrompt` | the location's `SceneImages.establishingShot` |
 | `item` | `itemName` (required), `itemDescription`, `itemCategory`, `itemSlot`, `mediaContent`, `imagePrompt` | `ItemDefinition.imageUrl`, or `Image.url` on the item where `describe ItemDefinition` shows no `imageUrl` |

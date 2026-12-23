@@ -15,6 +15,21 @@ Display order matters in character creation: it follows each premade's `Order` c
 
 When the world disables character customization (`CharacterCreationSettings.customizationEnabled: false`), at least one premade character is required.
 
+## Where the Fields Go
+
+Some of a premade's fields sit either on `PremadeCharacter` itself or in companion components on the same entity. `describe PremadeCharacter` shows which fields it has in this world; whatever it lacks goes in the companion component, in the same `create`.
+
+| Field | Companion component |
+|-------|---------------------|
+| `name` | `Name.name` |
+| `description` | `Description.text` |
+| `generatedAppearance` | `Appearance.text` |
+| `portraitUrl` | `Image.url` |
+| `portraitFocusX`, `portraitFocusY`, `portraitZoom` | `Portrait`, same field names |
+| `voiceTag`, `worldVoiceId` | `Voice`, same field names |
+
+`gender`, `traits`, `replacesNpc` and `generatedBackground` are always on `PremadeCharacter`. Use a companion component only for fields `PremadeCharacter` lacks.
+
 ## Required Fields
 
 | Field | Requirement |
