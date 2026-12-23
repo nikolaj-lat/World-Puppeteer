@@ -479,7 +479,7 @@ Leveling stops at `maxCharacterLevel`.
 | `ItemSettings.tiers[].bonusPolicy.allowedBonuses[].variable` | `Resource` id, `Skill` id, `AttributeSettings.attributeNames` entry, or `damage` / `armor` |
 | `LocationSettings.imageVariants[].key` | Named by `Location.imageVariants` and `Area.imageVariants` keys and the `location-image-variant-set` trigger effect |
 | `LocationSettings.imageVariants[].conditions` | `Realm`, `Region`, `Location`, `Area`, `StoryStart`, `Quest` and `NarrativeEvent` ids |
-| `WorldVoice` ids | Referenced by `NPC.worldVoiceId` or `Voice.worldVoiceId`, and by `PremadeCharacter.worldVoiceId` |
+| `WorldVoice` ids | Referenced by `worldVoiceId` on `NPC`, `PremadeCharacter` or `Voice` |
 | `SuccessLevelSettings.tiers[].name` | Named by `action-success-level` trigger conditions (`TriggerDefinition`) |
 | `SuccessLevelSettings.firstSuccessfulTierId` | A `tiers[].id` in the same component |
 | `AttributeSettings.attributeNames` | Used in trait and skill attribute associations |

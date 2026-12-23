@@ -1,8 +1,23 @@
 # Premade Characters Reference
 
-Complete documentation for the `PremadeCharacter` component. Field types come from `describe PremadeCharacter`; references hold entity ids.
+Complete documentation for the `PremadeCharacter` component and the companion components that can carry a premade's name, texts, portrait and voice. Field types come from `describe PremadeCharacter` and `describe <Component>`; references hold entity ids.
 
 Display order in the character creation UI follows each premade's `Order` component (`order`, ascending).
+
+## Where Each Field Lives
+
+| On `PremadeCharacter` | Or in a companion component |
+|-----------------------|-----------------------------|
+| `name` | `Name.name` |
+| `description` | `Description.text` |
+| `generatedAppearance` | `Appearance.text` |
+| `portraitUrl` | `Image.url` |
+| `portraitFocusX`, `portraitFocusY`, `portraitZoom` | `Portrait`, same field names |
+| `voiceTag`, `worldVoiceId` | `Voice`, same field names |
+
+All of them sit on the premade's own entity. `describe PremadeCharacter` shows which fields it has in a world; a field it lacks belongs in the companion component, and the database refuses it on `PremadeCharacter`. `gender`, `attributes`, `traits`, `backstory`, `replacesNpc` and `generatedBackground` are always on `PremadeCharacter`. `Name` is required where `PremadeCharacter` lacks `name`; the other companion components are optional, and an absent one means the same as its fields omitted. Sections below use the plain field names wherever they live.
+
+Of `Portrait`, a premade uses only the three crop fields. Voyage drops `portraits`, `cutoutUrl` and `cutoutSourceUrl` from a premade on save.
 
 ## Fields
 
