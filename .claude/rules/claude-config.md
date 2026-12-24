@@ -34,3 +34,13 @@ Rules for the orchestrator when editing project configuration files.
 
 - **No examples in skills, agents, or references.** Examples introduce bias that kills creativity. Use formats with `[placeholders]` and descriptive rules instead.
 - **No world-specific content in general skills.** Keep guidelines, formats, and field descriptions generic. Exception: skills that are inherently world-bound (canon-npcs, image-gen, review-npcs, npc-type-review, species-rules) may contain world-specific content.
+
+## Wording
+
+- **Write timelessly.** Only what stays true after the next Voyage update: no versions, no environments, nothing about what is new or how something used to work. Exception: `creator-api`, where switching environments is a feature.
+- **No character limits in Markdown.** They anchor the writing, and the database enforces them anyway.
+
+## The Repository
+
+- **Everything lives in `.claude/`.** No new top-level files.
+- **Updating is `git pull`, nothing more.** Anything new sets itself up when the next session starts.
