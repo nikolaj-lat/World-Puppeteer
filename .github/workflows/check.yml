@@ -69,3 +69,8 @@ jobs:
         run: |
           other=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -vx -e '.claude/world-puppeteer/schema.ts' -e '.claude/version.json' || true)
           if [ -n "$other" ]; then echo "A schema branch may change only schema.ts and version.json, not: $other"; exit 1; fi
+      - name: extras leave the core files alone
+        if: github.base_ref == 'extras' || github.base_ref == 'private'
+        run: |
+          core=$(git diff --name-only origin/main...HEAD -- .claude/world-puppeteer ':!.claude/world-puppeteer/extras')
+          if [ -n "$core" ]; then echo "Changes to core files go to main first, in their own PR: $core"; exit 1; fi
