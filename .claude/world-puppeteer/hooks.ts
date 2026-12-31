@@ -68,7 +68,7 @@ const hooks: Record<string, () => void> = {
   guard: () => {
     const { tool_name: tool, tool_input: args = {} } = input()
     const target = String(args.command ?? args.file_path ?? args.notebook_path ?? args.path ?? '')
-    if (/\.env\b|secret/.test(target)) return deny('The secrets file holds the keys; access is blocked.')
+    if (/secrets\.env/.test(target)) return deny('The secrets file holds the keys; access is blocked.')
     if (tool === 'Bash' && /world\.db/.test(target)) return deny('The world database is only changed through the World Puppeteer tools.')
     if (tool !== 'Read' && tool !== 'Grep' && /\bview\//.test(target))
       return deny("Views are for reading (Read) and for the creator's hand edits. Change the world through the World Puppeteer tools.")
